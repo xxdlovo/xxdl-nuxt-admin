@@ -5,6 +5,7 @@ import type { AnyRouter } from '@trpc/server'
 import { observable } from '@trpc/server/observable'
 import type { TRPCFormattedError } from '#admin/shared/types/common'
 import { copyToClipboard } from '#admin/app/utils/clipboard'
+import { triggerStartupReload } from '#admin/app/utils/startupGate'
 
 /**
  * tRPC 客户端工厂。
@@ -125,11 +126,24 @@ export function createAdminTrpcClient<TRouter extends AnyRouter>() {
         links: [customLink, httpLink({
             url: '/api/trpc',
             headers: () => getHeader(),
-            fetch(url, options) {
-                return fetch(url, {
+            async fetch(url, options) {
+                const response = await fetch(url, {
                     ...options,
                     credentials: 'include'
                 })
+
+                if (response.status === 503 && import.meta.client) {
+                    try {
+                        const data = await response.clone().json() as { code?: string } | null
+                        if (data?.code === 'system.upgrading') {
+                            triggerStartupReload()
+                        }
+                    } catch {
+                        // 非 JSON 503 不处理
+                    }
+                }
+
+                return response
             }
         })]
     })

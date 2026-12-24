@@ -3,6 +3,17 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import mysql from 'mysql2/promise'
 import { resolveDbConfig, type DbConfigSource } from '#admin/server/drizzle/db'
+import {
+    appendStartupLog,
+    markStartupReady,
+    markStartupUpgrading,
+    markTaskFailed,
+    markTaskRunning,
+    markTaskSuccess,
+    setStartupTasks,
+    type StartupGroup,
+    type StartupLogLevel
+} from '#admin/server/utils/startupProgress'
 
 /**
  * 模块 SQL 迁移执行器。
@@ -33,6 +44,23 @@ export type SqlMigrationModuleConfig = {
 export type SqlMigrationsRuntimeConfig = {
     sqlMigrations?: {
         modules?: Record<string, SqlMigrationModuleConfig>
+    }
+}
+
+/**
+ * 同时写控制台与启动进度日志缓冲区。
+ * 第二次重启没有待执行迁移时，也要输出 [sql-migrations] 日志到终端。
+ */
+export function logSqlMigration(message: string, level: StartupLogLevel = 'info') {
+    appendStartupLog(message, level)
+
+    const line = `[sql-migrations] ${message}`
+    if (level === 'error') {
+        console.error(line)
+    } else if (level === 'warn') {
+        console.warn(line)
+    } else {
+        console.log(line)
     }
 }
 
@@ -104,7 +132,7 @@ export function orderSqlMigrationModules(registry: Record<string, SqlMigrationMo
     for (const name of names) {
         for (const dep of registry[name]?.dependsOn ?? []) {
             if (!known.has(dep)) {
-                throw new Error(`[sql-migrations] 模块 ${name} 依赖的模块 ${dep} 未注册`)
+                throw new Error(`[sql-migrations] module "${name}" depends on unregistered module "${dep}"`)
             }
         }
     }
@@ -118,7 +146,7 @@ export function orderSqlMigrationModules(registry: Record<string, SqlMigrationMo
             return
         }
         if (current === 1) {
-            throw new Error(`[sql-migrations] 模块依赖存在环：${[...stack, name].join(' -> ')}`)
+            throw new Error(`[sql-migrations] circular module dependency: ${[...stack, name].join(' -> ')}`)
         }
 
         state.set(name, 1)
@@ -152,14 +180,14 @@ function parseSeq(filename: string): number | null {
 
 function readDirEntries(moduleName: string, dir: string): RawEntry[] {
     if (!existsSync(dir)) {
-        throw new Error(`[sql-migrations] 模块 ${moduleName} 的迁移目录不存在：${dir}`)
+        throw new Error(`[sql-migrations] migration directory not found for module "${moduleName}": ${dir}`)
     }
 
     const files = readdirSync(dir).filter(name => name.endsWith('.sql'))
     return files.map((filename) => {
         const jsonPath = join(dir, filename.replace(/\.sql$/i, '.json'))
         if (!existsSync(jsonPath)) {
-            throw new Error(`[sql-migrations] 模块 ${moduleName} 缺少 ${filename} 对应的 JSON 元数据文件`)
+            throw new Error(`[sql-migrations] missing JSON metadata file for ${filename} in module "${moduleName}"`)
         }
 
         const sqlBytes = readFileSync(join(dir, filename))
@@ -181,7 +209,7 @@ function toText(value: unknown, moduleName: string, filename: string, label: str
         return Buffer.from(value).toString('utf8')
     }
     if (value == null) {
-        throw new Error(`[sql-migrations] 模块 ${moduleName} 缺少 ${filename} 的 ${label} 内容`)
+        throw new Error(`[sql-migrations] missing ${label} content for ${filename} in module "${moduleName}"`)
     }
     return String(value)
 }
@@ -228,7 +256,7 @@ async function loadModuleFiles(moduleName: string, config: SqlMigrationModuleCon
     }
 
     if (entries.length === 0) {
-        throw new Error(`[sql-migrations] 模块 ${moduleName} 未找到任何迁移文件（检查 sql 目录或构建产物）`)
+        throw new Error(`[sql-migrations] no migration files found for module "${moduleName}" (check the sql directory or build output)`)
     }
 
     const bySeq = new Map<number, string>()
@@ -237,11 +265,11 @@ async function loadModuleFiles(moduleName: string, config: SqlMigrationModuleCon
     for (const entry of entries) {
         const seq = parseSeq(entry.filename)
         if (seq === null) {
-            throw new Error(`[sql-migrations] 模块 ${moduleName} 的文件名不符合 NNNname.sql 规则：${entry.filename}`)
+            throw new Error(`[sql-migrations] filename does not match NNNname.sql pattern: ${entry.filename} (module "${moduleName}")`)
         }
         const duplicate = bySeq.get(seq)
         if (duplicate) {
-            throw new Error(`[sql-migrations] 模块 ${moduleName} 序号 ${seq} 重复：${duplicate} / ${entry.filename}`)
+            throw new Error(`[sql-migrations] duplicate migration sequence ${seq} in module "${moduleName}": ${duplicate} / ${entry.filename}`)
         }
         bySeq.set(seq, entry.filename)
 
@@ -249,10 +277,10 @@ async function loadModuleFiles(moduleName: string, config: SqlMigrationModuleCon
         try {
             parsed = JSON.parse(entry.jsonText)
         } catch {
-            throw new Error(`[sql-migrations] 模块 ${moduleName} 的 ${entry.filename} 对应 JSON 解析失败`)
+            throw new Error(`[sql-migrations] failed to parse JSON metadata for ${entry.filename} in module "${moduleName}"`)
         }
         if (!parsed || typeof parsed !== 'object') {
-            throw new Error(`[sql-migrations] 模块 ${moduleName} 的 ${entry.filename} 对应 JSON 不是对象`)
+            throw new Error(`[sql-migrations] JSON metadata for ${entry.filename} in module "${moduleName}" is not an object`)
         }
 
         const meta = parsed as Record<string, unknown>
@@ -263,13 +291,13 @@ async function loadModuleFiles(moduleName: string, config: SqlMigrationModuleCon
         const declaredHash = typeof meta.hash === 'string' ? meta.hash.trim().toLowerCase() : ''
 
         if (!title || !type || !declaredHash || !Number.isFinite(timestamp)) {
-            throw new Error(`[sql-migrations] 模块 ${moduleName} 的 ${entry.filename} JSON 元数据缺少 title/type/timestamp/hash`)
+            throw new Error(`[sql-migrations] JSON metadata for ${entry.filename} in module "${moduleName}" is missing title/type/timestamp/hash`)
         }
 
         const hash = sha256(entry.sqlBytes)
         if (declaredHash !== hash) {
             throw new Error(
-                `[sql-migrations] 模块 ${moduleName} 的 ${entry.filename} hash 不匹配：JSON=${declaredHash}，实际=${hash}（修改 SQL 后请同步更新同名 JSON）`
+                `[sql-migrations] hash mismatch for ${entry.filename} in module "${moduleName}": JSON=${declaredHash}, actual=${hash} (update the companion JSON after editing the SQL)`
             )
         }
 
@@ -306,8 +334,8 @@ async function assertMigrationsTableSchema(connection: mysql.Connection) {
 
     if (missing.length > 0) {
         throw new Error(
-            `[sql-migrations] 表 ${MIGRATIONS_TABLE} 已存在但结构不兼容（缺少列：${missing.join(', ')}）。` +
-            '它看起来不像本项目的迁移记录表，请人工处理后重试。'
+            `[sql-migrations] table ${MIGRATIONS_TABLE} exists but has an incompatible schema (missing columns: ${missing.join(', ')}). ` +
+            'It does not look like this project migration tracking table; resolve manually and retry.'
         )
     }
 }
@@ -365,8 +393,8 @@ async function assertInitSafe(connection: mysql.Connection, moduleName: string, 
         const nonMetaTables = tables.filter(table => table !== MIGRATIONS_TABLE)
         if (nonMetaTables.length > 0) {
             throw new Error(
-                `[sql-migrations] ${moduleName}/${file.filename} 是 type=init 且未声明 DROP TABLE，` +
-                `但当前库已有表（${nonMetaTables.slice(0, 10).join(', ')}），已中止`
+                `[sql-migrations] ${moduleName}/${file.filename} is type=init and declares no DROP TABLE, ` +
+                `but the database already has tables (${nonMetaTables.slice(0, 10).join(', ')}), aborted`
             )
         }
         return
@@ -375,20 +403,17 @@ async function assertInitSafe(connection: mysql.Connection, moduleName: string, 
     const present = targets.filter(table => existing.has(table))
     if (present.length > 0) {
         throw new Error(
-            `[sql-migrations] ${moduleName}/${file.filename} 是 type=init，会 DROP 已存在的表（${present.join(', ')}），已中止`
+            `[sql-migrations] ${moduleName}/${file.filename} is type=init and would DROP existing tables (${present.join(', ')}), aborted`
         )
     }
 }
 
 async function executeMigration(connection: mysql.Connection, moduleName: string, file: MigrationFile) {
-    console.log(`[sql-migrations] ${moduleName}/${file.filename} 开始执行：${file.meta.title} (${file.meta.type})`)
-    const startedAt = Date.now()
-
     try {
         await connection.query(file.sql)
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        throw new Error(`[sql-migrations] ${moduleName}/${file.filename} 执行失败（${file.meta.title}）：${message}`)
+        throw new Error(`[sql-migrations] ${moduleName}/${file.filename} failed (${file.meta.title}): ${message}`)
     }
 
     await connection.query(
@@ -405,7 +430,6 @@ async function executeMigration(connection: mysql.Connection, moduleName: string
         ]
     )
 
-    console.log(`[sql-migrations] ${moduleName}/${file.filename} 执行完成（${Date.now() - startedAt}ms）`)
 }
 
 async function acquireLock(connection: mysql.Connection, database: string) {
@@ -414,7 +438,7 @@ async function acquireLock(connection: mysql.Connection, database: string) {
     const got = (rows as Array<{ got?: number | string }>)[0]?.got
 
     if (Number(got) !== 1) {
-        throw new Error('[sql-migrations] 获取迁移锁失败（其他实例可能正在执行迁移）')
+        throw new Error('[sql-migrations] failed to acquire migration lock (another instance may be running migrations)')
     }
 
     return lockName
@@ -431,14 +455,17 @@ async function releaseLock(connection: mysql.Connection, lockName: string) {
 export async function runSqlMigrations(runtimeConfig: SqlMigrationsRuntimeConfig & DbConfigSource): Promise<void> {
     const registry = runtimeConfig.sqlMigrations?.modules ?? {}
     if (Object.keys(registry).length === 0) {
+        logSqlMigration('No SQL migration modules registered')
+        markStartupReady()
         return
     }
 
     const moduleOrder = orderSqlMigrationModules(registry)
+    logSqlMigration(`Checking migration modules: ${moduleOrder.join(' -> ')}`)
     const dbConfig = resolveDbConfig(runtimeConfig)
 
     if (!dbConfig.host || !dbConfig.user || !dbConfig.database) {
-        throw new Error('[sql-migrations] 数据库配置缺失，无法执行迁移')
+        throw new Error('[sql-migrations] database configuration is missing, cannot run migrations')
     }
 
     const connection = await mysql.createConnection({
@@ -468,8 +495,8 @@ export async function runSqlMigrations(runtimeConfig: SqlMigrationsRuntimeConfig
         if (!tableExists) {
             if (tables.length > 0) {
                 throw new Error(
-                    `[sql-migrations] 未找到 ${MIGRATIONS_TABLE}，但当前数据库已存在 ${tables.length} 张表` +
-                    `（${tables.slice(0, 10).join(', ')}）。初始化脚本会重建表，已中止；请先备份并人工处理。`
+                    `[sql-migrations] ${MIGRATIONS_TABLE} not found, but the database already contains ${tables.length} table(s) ` +
+                    `(${tables.slice(0, 10).join(', ')}). Init scripts rebuild tables, aborted; back up and resolve manually first.`
                 )
             }
             await connection.query(CREATE_MIGRATIONS_TABLE_SQL)
@@ -480,8 +507,8 @@ export async function runSqlMigrations(runtimeConfig: SqlMigrationsRuntimeConfig
                 const nonMetaTables = tables.filter(table => table !== MIGRATIONS_TABLE)
                 if (nonMetaTables.length > 0) {
                     throw new Error(
-                        `[sql-migrations] ${MIGRATIONS_TABLE} 为空，但当前数据库已有表` +
-                        `（${nonMetaTables.slice(0, 10).join(', ')}）。初始化脚本会重建表，已中止。`
+                        `[sql-migrations] ${MIGRATIONS_TABLE} is empty, but the database already contains tables ` +
+                        `(${nonMetaTables.slice(0, 10).join(', ')}). Init scripts rebuild tables, aborted.`
                     )
                 }
             }
@@ -489,9 +516,14 @@ export async function runSqlMigrations(runtimeConfig: SqlMigrationsRuntimeConfig
 
         const applied = await loadApplied(connection)
 
+        // 先算出本次要执行的 pending 列表（同时校验已执行迁移未被改动），再统一展示进度
+        const groups: StartupGroup[] = []
+        const pending: Array<{ moduleName: string, file: MigrationFile, taskId: string }> = []
+
         for (const moduleName of moduleOrder) {
             const files = loadedFiles.get(moduleName)!
             const appliedForModule = applied.get(moduleName) ?? new Map<number, AppliedRecord>()
+            const tasks: StartupGroup['tasks'] = []
 
             for (const file of files) {
                 const record = appliedForModule.get(file.seq)
@@ -499,23 +531,73 @@ export async function runSqlMigrations(runtimeConfig: SqlMigrationsRuntimeConfig
                 if (record) {
                     if (record.hash !== file.hash) {
                         throw new Error(
-                            `[sql-migrations] 模块 ${moduleName} 序号 ${file.seq} 已执行过，但文件内容已变化` +
-                            `（记录 ${record.filename} hash=${record.hash}，当前 ${file.filename} hash=${file.hash}）。禁止修改已执行迁移，请新增序号。`
+                            `[sql-migrations] migration ${moduleName} sequence ${file.seq} was already applied, but the file content changed ` +
+                            `(recorded ${record.filename} hash=${record.hash}, current ${file.filename} hash=${file.hash}). Editing applied migrations is forbidden; add a new sequence.`
                         )
                     }
                     if (record.filename !== file.filename) {
-                        console.log(`[sql-migrations] 模块 ${moduleName} 序号 ${file.seq} 文件名已从 ${record.filename} 变为 ${file.filename}（hash 相同，视为已执行）`)
+                        const message = `module ${moduleName} sequence ${file.seq} filename changed from ${record.filename} to ${file.filename} (same hash, treated as applied)`
+                        logSqlMigration(message, 'warn')
                     }
                     continue
                 }
 
+                const taskId = `${moduleName}:${file.seq}:${file.filename}`
+                tasks.push({
+                    id: taskId,
+                    group: moduleName,
+                    order: file.seq,
+                    seq: file.seq,
+                    filename: file.filename,
+                    title: file.meta.title,
+                    description: file.meta.description,
+                    type: file.meta.type,
+                    status: 'pending'
+                })
+                pending.push({ moduleName, file, taskId })
+            }
+
+            if (tasks.length > 0) {
+                groups.push({
+                    key: moduleName,
+                    title: moduleName,
+                    order: moduleOrder.indexOf(moduleName),
+                    tasks
+                })
+            }
+        }
+
+        if (pending.length === 0) {
+            logSqlMigration('No pending migrations, system can start')
+            markStartupReady()
+            return
+        }
+
+        setStartupTasks(groups)
+        markStartupUpgrading()
+        logSqlMigration(`Found ${pending.length} pending migration(s): ${pending.map(item => `${item.moduleName}/${item.file.filename}`).join(', ')}`)
+
+        for (const { moduleName, file, taskId } of pending) {
+            markTaskRunning(taskId)
+            logSqlMigration(`Starting ${moduleName}/${file.filename}: ${file.meta.title} (${file.meta.type})`)
+            const startedAt = Date.now()
+            try {
                 if (file.meta.type === 'init') {
                     await assertInitSafe(connection, moduleName, file)
                 }
 
                 await executeMigration(connection, moduleName, file)
+                markTaskSuccess(taskId)
+                logSqlMigration(`Completed ${moduleName}/${file.filename} (${Date.now() - startedAt}ms)`)
+            } catch (error) {
+                markTaskFailed(taskId, error)
+                logSqlMigration(`Failed ${moduleName}/${file.filename}: ${error instanceof Error ? error.message : String(error)}`, 'error')
+                throw error
             }
         }
+
+        logSqlMigration('All migrations completed')
+        markStartupReady()
     } finally {
         if (lockName) {
             await releaseLock(connection, lockName)
