@@ -4,6 +4,8 @@ export const SysMenuBaseSchema = z.object({
     id: z.string().nullish(),
     parentId: z.string().nullish(),
     name: z.string().nullish().meta({ query: 'like' }),
+    /** 多语言 key（如 menu.system.user）；为空时回退 name。 */
+    i18nKey: z.string().max(100).nullish().meta({ query: 'like' }),
     code: z.string().nullish().meta({ query: 'like' }),
     type: z.number().nullish(),
     path: z.string().nullish(),

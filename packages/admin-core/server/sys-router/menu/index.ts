@@ -38,6 +38,15 @@ export const sysMenuRouter = router({
         .query(async ({ ctx, input }) => {
             return sysMenuService(ctx).list(input)
         }),
+    /**
+     * 导出菜单多语言字典（不分页、全量）：
+     * 只含目录（type=0）与菜单（type=1），返回 `{ menu: { key: 名称 } }` 嵌套对象。
+     * 权限沿用列表权限 `system:menu:list`。
+     */
+    i18nDictionary: listProc
+        .query(async ({ ctx }) => {
+            return sysMenuService(ctx).i18nDictionary()
+        }),
     page: listProc.input(SysMenuPageQuerySchema)
         .query(async ({ ctx, input }) => {
             return sysMenuService(ctx).page(input)

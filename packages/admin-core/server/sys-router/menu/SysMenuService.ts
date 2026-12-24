@@ -13,6 +13,7 @@ function toRbacFlatMenu(menu: SysMenuRow): RbacFlatMenu {
         id: menu.id,
         parentId: menu.parentId ?? null,
         name: menu.name,
+        i18nKey: menu.i18nKey ?? null,
         code: menu.code,
         type: menu.type,
         path: menu.path ?? null,
@@ -23,6 +24,75 @@ function toRbacFlatMenu(menu: SysMenuRow): RbacFlatMenu {
         sortOrder: menu.sortOrder ?? 0,
         visible: menu.visible ?? 0
     }
+}
+
+/**
+ * 菜单的多语言 key：优先配置的 i18nKey，未配置时按 code 推导。
+ * 推导规则与 SQL 回填一致：`:` 与 `/` 换成 `_`、去首尾 `_`、前缀 `menu.`。
+ */
+function resolveMenuI18nKey(i18nKey?: string | null, code?: string | null) {
+    const explicit = i18nKey?.trim()
+    if (explicit) {
+        return explicit
+    }
+
+    const normalized = (code ?? '').trim().replace(/[:/]/g, '_').replace(/^_+|_+$/g, '')
+    return normalized ? `menu.${normalized}` : ''
+}
+
+/**
+ * 按 `.` 拆分 key 写入嵌套对象，返回是否写入成功。
+ *
+ * 菜单的 i18n_key 是层级路径（`menu.system.user`），但同一个节点也可能自带词条
+ * （目录 `menu.system` = "系统管理"）。JSON 里一个键不能既是字符串又是对象，
+ * 因此冲突时把自身词条放进 `<path>.title`：
+ *
+ * ```json
+ * { "menu": { "system": { "title": "系统管理", "user": "用户管理" } } }
+ * ```
+ *
+ * 运行时 `localizeMenuName` 会按 `key` → `key.title` 依次查找，所以目录 `menu.system`
+ * 仍能取到 "系统管理"，子菜单 `menu.system.user` 也保留层级。
+ */
+function setNestedI18nValue(root: Record<string, unknown>, key: string, value: string) {
+    const parts = key.split('.').filter(Boolean)
+    if (parts.length === 0) {
+        return false
+    }
+
+    let node = root
+    for (let i = 0; i < parts.length - 1; i++) {
+        const part = parts[i]!
+        const current = node[part]
+        if (typeof current === 'string') {
+            // 该节点先以字符串写入（目录/菜单自身词条），现在要展开子级 → 自身词条降级到 title
+            node[part] = { title: current }
+        } else if (typeof current !== 'object' || current === null) {
+            node[part] = {}
+        }
+        node = node[part] as Record<string, unknown>
+    }
+
+    const last = parts[parts.length - 1]!
+    const existing = node[last]
+    if (typeof existing === 'string') {
+        return false
+    }
+    if (typeof existing === 'object' && existing !== null) {
+        // 该节点已有子级（先作为父节点写入）→ 自身词条放进 title，避免覆盖子级
+        const target = existing as Record<string, unknown>
+        if (typeof target.title === 'string') {
+            return false
+        }
+        target.title = value
+        return true
+    }
+    if (existing !== undefined) {
+        return false
+    }
+
+    node[last] = value
+    return true
 }
 
 export function sysMenuService(ctx: Context) {
@@ -87,6 +157,42 @@ export function sysMenuService(ctx: Context) {
             const list = await repo.list(dto)
             log.info('menu listed', { menu: { action: 'list', count: list.length } })
             return list
+        },
+        /**
+         * 导出多语言字典（不分页）：只包含目录（type=0）与菜单（type=1），不含按钮。
+         *
+         * 返回可直接粘贴进 locales 的嵌套对象，如：
+         * `{ "menu": { "system": "系统管理", "system_user": "用户管理" } }`。
+         *
+         * key 优先取菜单配置的 i18nKey；未配置时按 code 推导（与 SQL 回填规则一致：
+         * `:` 与 `/` 换成 `_`、去首尾 `_`、前缀 `menu.`）。未补 i18nKey 的菜单只会得到
+         * 候选 key，需要在菜单编辑里填上 i18nKey 才会在运行时生效。
+         */
+        async i18nDictionary(): Promise<Record<string, unknown>> {
+            const list = await repo.listSort()
+            const root: Record<string, unknown> = {}
+            let count = 0
+
+            for (const menu of list) {
+                if (menu.type !== 0 && menu.type !== 1) {
+                    continue
+                }
+
+                const key = resolveMenuI18nKey(menu.i18nKey, menu.code)
+                const name = menu.name?.trim() || ''
+                if (!key || !name) {
+                    continue
+                }
+
+                if (setNestedI18nValue(root, key, name)) {
+                    count += 1
+                }
+            }
+
+            log.info('menu i18n dictionary exported', {
+                menu: { action: 'i18nDictionary', rows: list.length, entries: count }
+            })
+            return root
         },
         /**
          * List all enabled menu/permission records for an admin user.

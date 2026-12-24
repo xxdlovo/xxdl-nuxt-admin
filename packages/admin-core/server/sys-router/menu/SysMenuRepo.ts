@@ -20,7 +20,7 @@ export const sysMenuRepo = (ctx: Context) => {
     return {
         ...repo,
         async listSort(dto: any = {}): Promise<SysMenuDto[]> {
-            return await repo.list(dto, [asc(sysMenu.sortOrder)])
+            return await repo.list(dto, [asc(sysMenu.sortOrder), asc(sysMenu.code)])
         },
 
         /**
@@ -62,6 +62,7 @@ export const sysMenuRepo = (ctx: Context) => {
                     id: sysMenu.id,
                     parentId: sysMenu.parentId,
                     name: sysMenu.name,
+                    i18nKey: sysMenu.i18nKey,
                     code: sysMenu.code,
                     type: sysMenu.type,
                     path: sysMenu.path,

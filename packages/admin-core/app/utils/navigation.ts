@@ -26,7 +26,54 @@ export function normalizeNavigationIcon(icon?: string | null) {
 }
 
 export function normalizeMenuIcon(icon?: string | null) {
-  return normalizeNavigationIcon(icon) || 'i-lucide-circle'
+    return normalizeNavigationIcon(icon) || 'i-lucide-circle'
+}
+
+/**
+ * 菜单显示名：有 i18nKey 且翻译命中时用翻译，否则回退 menu.name。
+ *
+ * 两层查找：
+ * 1. 先查 `i18nKey` 本身（如 `menu.system.user`）；
+ * 2. 查不到（或该路径在 locales 里是对象，`$ts` 会返回 `'[object Object]'`）再查
+ *    `${i18nKey}.title` —— 目录/菜单自身词条与子级 key 前缀冲突时，导出/维护约定
+ *    把自身标题放在 `.title` 下。
+ *
+ * nuxt-i18n-micro 的 `$ts` 未命中时会返回 key 本身（或空串），这里显式判断并回退，
+ * 避免界面上出现 `menu.xxx` 这种裸 key 或 `[object Object]`。
+ */
+export function localizeMenuName(
+    menu: { name: string, i18nKey?: string | null },
+    t: (key: string) => string
+) {
+    const key = menu.i18nKey?.trim()
+    if (!key) {
+        return menu.name
+    }
+
+    for (const candidate of [key, `${key}.title`]) {
+        let translated: string | undefined
+
+        try {
+            translated = t(candidate)
+        } catch {
+            continue
+        }
+
+        if (typeof translated === 'string' && translated && translated !== candidate && translated !== '[object Object]') {
+            return translated
+        }
+    }
+
+    return menu.name
+}
+
+/** 递归本地化菜单树（不修改原对象）。 */
+export function localizeMenus(menus: RbacMenu[], t: (key: string) => string): RbacMenu[] {
+    return menus.map(menu => ({
+        ...menu,
+        name: localizeMenuName(menu, t),
+        children: localizeMenus(menu.children ?? [], t)
+    }))
 }
 
 export function isRenderableMenu(menu: RbacMenu) {
@@ -175,15 +222,17 @@ export function toDropdownMenuItems(menus: RbacMenu[], onSelect?: (menu: RbacMen
 }
 
 export function resolveNavigationMeta(
-  menus: RbacMenu[],
-  path: string,
-  meta: NavigationMeta = {},
-  fallbackTitle = path
+    menus: RbacMenu[],
+    path: string,
+    meta: NavigationMeta = {},
+    fallbackTitle = path
 ) {
-  const menu = findMenuByPath(menus, path)
+    const menu = findMenuByPath(menus, path)
 
-  return {
-    title: meta.title || menu?.name || fallbackTitle,
-    icon: normalizeNavigationIcon(menu?.icon)
-  }
+    return {
+        // 菜单名优先：调用方传入的菜单已是本地化结果，页面 definePageMeta 的中文标题
+        // 只作为「不在菜单里的页面」的兜底。
+        title: menu?.name || meta.title || fallbackTitle,
+        icon: normalizeNavigationIcon(menu?.icon)
+    }
 }

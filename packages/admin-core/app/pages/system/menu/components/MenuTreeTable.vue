@@ -24,6 +24,8 @@ const props = defineProps<{
   canAdd?: boolean
   canEdit?: boolean
   canDel?: boolean
+  /** 是否允许导出多语言字典（菜单 + 按钮词条） */
+  canExport?: boolean
   addPermission?: string | string[]
   deletePermission?: string | string[]
 }>()
@@ -33,6 +35,7 @@ const emit = defineEmits<{
   addChild: [row: SysMenuDto]
   batchDelete: [ids: string[]]
   edit: [row: SysMenuDto]
+  exportI18n: []
   loadChildren: [row: SysMenuDto]
   remove: [row: SysMenuDto]
   refresh: []
@@ -303,6 +306,19 @@ const rowActions = (row: MenuTreeNode): MobileRowAction[] => {
       >
         <template #prefix>
           <span class="hidden md:inline">{{ $ts('module.system.menu.title') }}</span>
+        </template>
+        <template #suffix>
+          <UButton
+            v-if="canExport"
+            color="neutral"
+            variant="outline"
+            icon="i-lucide-file-json"
+            :aria-label="$ts('module.system.menu.exportI18n')"
+            :title="$ts('module.system.menu.exportI18n')"
+            @click="emit('exportI18n')"
+          >
+            <span class="hidden md:inline">{{ $ts('module.system.menu.exportI18n') }}</span>
+          </UButton>
         </template>
       </TableHeaderOperation>
     </template>

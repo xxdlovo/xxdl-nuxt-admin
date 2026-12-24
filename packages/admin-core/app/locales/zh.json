@@ -1240,6 +1240,9 @@
         "addChildMenu": "新增子菜单",
         "addButton": "新增按钮",
         "noButtonPermission": "暂无按钮权限",
+        "exportI18n": "导出多语言",
+        "exportI18nTitle": "导出多语言字典",
+        "exportI18nHint": "以下 JSON 包含目录与菜单（不含按钮），可直接粘贴进 app/locales/zh.json 的 menu 段（英文请翻译后放入 en.json）。key 与子菜单前缀冲突时，自身标题会归入 <key>.title，运行时自动读取。未配置多语言 key 的菜单已按 code 生成候选 key，需在菜单编辑里补上 i18nKey 才会生效。",
         "rootMenu": "根菜单",
         "type": {
           "directory": "目录",
@@ -2833,6 +2836,68 @@
     "pin": "固定",
     "unpin": "取消固定"
   },
+    "menu": {
+      "show-case": {
+        "error-demo": "错误展示",
+        "title": "展示案例",
+        "split-layout": "分栏布局",
+        "entitlement": "能力与配额"
+      },
+      "system": {
+        "goods": "商品管理",
+        "home": "首页",
+        "memberLevel": "会员等级",
+        "oss": "文件列表",
+        "payChannel": "支付渠道配置",
+        "systemLog": "操作日志",
+        "loginLog": "登录日志",
+        "member": "会员管理",
+        "order": "订单管理",
+        "ossConfig": "存储配置",
+        "payOrder": "支付记录",
+        "mall": "商城",
+        "memberCoupon": "优惠码管理",
+        "oauthAccount": {
+          "list": "第三方账号"
+        },
+        "payNotifyLog": "支付回调日志",
+        "memberRecharge": "充值记录",
+        "myOrder": "我的订单",
+        "oauthConfig": {
+          "list": "第三方配置"
+        },
+        "payTest": "扫码支付测试",
+        "memberFreeze": "消费冻结单",
+        "memberBalanceLog": "余额流水",
+        "memberLevelOrder": "会员开通记录",
+        "memberFeature": "功能与配额",
+        "title": "系统管理",
+        "file": "文件管理",
+        "job": "定时任务",
+        "log": "日志管理",
+        "pay": "支付管理",
+        "memberCenter": "会员管理",
+        "monitor": {
+          "title": "系统监控",
+          "view": "系统监控"
+        },
+        "trade": "交易中心",
+        "tool": "系统工具",
+        "openapi": "API 文档",
+        "user": "用户管理",
+        "role": "角色管理",
+        "dept": "部门管理",
+        "menu": "菜单管理",
+        "post": "岗位管理",
+        "storage": "缓存管理",
+        "dictType": "字典管理",
+        "config": "参数配置",
+        "notice": "通知公告",
+        "online": "在线用户",
+        "gen": "代码生成 V2"
+      },
+      "demo": "示例"
+    },
   "datatable": {
     "itemCount": "共 {total} 条"
   }

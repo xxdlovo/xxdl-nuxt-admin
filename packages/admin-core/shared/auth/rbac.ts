@@ -32,6 +32,8 @@ export type RbacMenu = {
   id: string
   parentId: string | null
   name: string
+  /** 多语言 key；为空时按 name 显示 */
+  i18nKey?: string | null
   code: string
   type: number
   path: string | null

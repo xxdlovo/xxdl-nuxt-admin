@@ -1240,6 +1240,9 @@
         "addChildMenu": "Add Child Menu",
         "addButton": "Add Button",
         "noButtonPermission": "No button permissions",
+        "exportI18n": "Export i18n",
+        "exportI18nTitle": "Export i18n dictionary",
+        "exportI18nHint": "This JSON contains directories and menus (buttons excluded); paste it into the menu section of app/locales/zh.json (translate the values for en.json). When a key conflicts with child keys, its own title is emitted as <key>.title and read at runtime. Menus without i18nKey get a candidate key derived from code; set i18nKey in the menu form to enable it.",
         "rootMenu": "Root Menu",
         "type": {
           "directory": "Directory",
@@ -2833,6 +2836,68 @@
     "pin": "Pin",
     "unpin": "Unpin"
   },
+    "menu": {
+      "show-case": {
+        "error-demo": "Error Demo",
+        "title": "Showcase",
+        "split-layout": "Split Layout",
+        "entitlement": "Quota"
+      },
+      "system": {
+        "goods": "Goods",
+        "home": "Home",
+        "memberLevel": "Member Level",
+        "oss": "Files",
+        "payChannel": "Pay Channel",
+        "systemLog": "Oper Log",
+        "loginLog": "Login Log",
+        "member": "Members",
+        "order": "Orders",
+        "ossConfig": "Storage",
+        "payOrder": "Payment",
+        "mall": "Mall",
+        "memberCoupon": "Coupons",
+        "oauthAccount": {
+          "list": "Third-party Accounts"
+        },
+        "payNotifyLog": "Callback Log",
+        "memberRecharge": "Recharge",
+        "myOrder": "My Orders",
+        "oauthConfig": {
+          "list": "Third-party Config"
+        },
+        "payTest": "QR Pay Test",
+        "memberFreeze": "Freeze Order",
+        "memberBalanceLog": "Balance Log",
+        "memberLevelOrder": "Member Record",
+        "memberFeature": "Features & Quotas",
+        "title": "System",
+        "file": "Files",
+        "job": "Scheduled Task",
+        "log": "Logs",
+        "pay": "Payment",
+        "memberCenter": "Member Center",
+        "monitor": {
+          "title": "Monitor",
+          "view": "Monitor"
+        },
+        "trade": "Trade",
+        "tool": "Tools",
+        "openapi": "API Docs",
+        "user": "Users",
+        "role": "Roles",
+        "dept": "Depts",
+        "menu": "Menus",
+        "post": "Posts",
+        "storage": "Cache",
+        "dictType": "Dicts",
+        "config": "Params",
+        "notice": "Announcements",
+        "online": "Online Users",
+        "gen": "Code Gen V2"
+      },
+      "demo": "Demo"
+    },
   "datatable": {
     "itemCount": "Total {total} items"
   }

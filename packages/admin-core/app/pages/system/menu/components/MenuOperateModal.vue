@@ -42,6 +42,7 @@ const emptyState = (): SysMenuAddDTO | SysMenuUpdateDTO => ({
   id: '',
   parentId: ROOT_PARENT_VALUE,
   name: '',
+  i18nKey: '',
   code: '',
   type: 1,
   path: '',
@@ -203,6 +204,7 @@ const toMenuFormState = (menu?: SysMenuDto | null): SysMenuAddDTO | SysMenuUpdat
   id: menu?.id || '',
   parentId: menu?.parentId || ROOT_PARENT_VALUE,
   name: menu?.name || '',
+  i18nKey: menu?.i18nKey || '',
   code: menu?.code || '',
   type: Number(menu?.type ?? 1),
   path: menu?.path || '',
@@ -392,6 +394,15 @@ const handleSubmit = async (_event: FormSubmitEvent<SysMenuAddDTO | SysMenuUpdat
 
           <UFormField name="name" required :label="$ts('module.system.menu.menuName')" orientation="horizontal" :ui="formItemUi">
             <UBaseInput v-model="state.name" :placeholder="$ts('module.system.menu.form.menuName')" class="w-full" />
+          </UFormField>
+
+          <UFormField name="i18nKey" :label="$ts('module.system.menu.i18nKey')" orientation="horizontal" :ui="formItemUi">
+            <UBaseInput
+                v-model="state.i18nKey"
+                :placeholder="$ts('module.system.menu.form.i18nKey')"
+                trailing="clear"
+                class="w-full"
+            />
           </UFormField>
 
           <UFormField name="code" required :label="$ts('module.system.menu.routeName')" orientation="horizontal" :ui="formItemUi">

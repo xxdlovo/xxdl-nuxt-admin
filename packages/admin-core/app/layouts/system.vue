@@ -10,7 +10,7 @@ import LayoutVerticalHybridHeaderFirst from './modules/global-menu/modules/verti
 import LayoutVerticalMix from './modules/global-menu/modules/vertical-mix-menu.vue'
 
 const toast = useToast()
-const { profile, loading: menuLoading, loadProfile } = useRbacProfile()
+const { loading: menuLoading, loadProfile } = useRbacProfile()
 const tabsStore = useTabsStore()
 const { refreshKey } = storeToRefs(tabsStore)
 const themeStore = useThemeStore()
@@ -18,7 +18,7 @@ const { layoutMode, siderCollapse } = storeToRefs(themeStore)
 
 const open = ref(false)
 const isSmallScreen = ref(false)
-const menus = computed(() => profile.value?.menus ?? [])
+const menus = useLocalizedMenus()
 
 const modeMap: Record<LayoutMode, Component> = {
   vertical: LayoutVertical,

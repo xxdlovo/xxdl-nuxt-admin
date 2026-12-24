@@ -5,6 +5,7 @@ export const SysMenuRespSchema = z.object({
     id: SysMenuBaseSchema.shape.id,
     parentId: SysMenuBaseSchema.shape.parentId,
     name: SysMenuBaseSchema.shape.name,
+    i18nKey: SysMenuBaseSchema.shape.i18nKey,
     code: SysMenuBaseSchema.shape.code,
     type: SysMenuBaseSchema.shape.type,
     path: SysMenuBaseSchema.shape.path,

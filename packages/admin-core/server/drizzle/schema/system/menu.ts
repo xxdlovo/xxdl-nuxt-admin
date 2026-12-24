@@ -4,6 +4,7 @@ export const sysMenu = mysqlTable("sys_menu", {
 	id: varchar({ length: 36 }).notNull(),
 	parentId: varchar("parent_id", { length: 36 }),
 	name: varchar({ length: 50 }).notNull(),
+	i18nKey: varchar("i18n_key", { length: 100 }),
 	code: varchar({ length: 50 }).notNull(),
 	type: tinyint().notNull(),
 	path: varchar({ length: 255 }),

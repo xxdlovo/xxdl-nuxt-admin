@@ -7,6 +7,7 @@ export const SysMenuAddSchema =
     SysMenuBaseSchema.pick({
         parentId: true,
         name: true,
+        i18nKey: true,
         code: true,
         type: true,
         path: true,
@@ -37,6 +38,7 @@ export const SysMenuQuerySchema = SysMenuBaseSchema.pick({
     id: true,
     parentId: true,
     name: true,
+    i18nKey: true,
     code: true,
     type: true,
     path: true,
@@ -57,6 +59,7 @@ export const SysMenuPageQuerySchema =
         id: true,
         parentId: true,
         name: true,
+        i18nKey: true,
         code: true,
         type: true,
         path: true,

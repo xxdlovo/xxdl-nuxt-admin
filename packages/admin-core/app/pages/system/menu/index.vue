@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { SysMenuDto } from '#admin/shared/system/menu'
-import { useToastSuccess } from '#admin/app/utils/toast'
+import { useToastError, useToastSuccess } from '#admin/app/utils/toast'
 import MenuOperateModal from './components/MenuOperateModal.vue'
 import MenuTreeTable from './components/MenuTreeTable.vue'
 import type { MenuOpenPayload, MenuTreeNode } from '#admin/shared/system/menu'
@@ -171,6 +171,37 @@ const handleBatchDelete = async (ids: string[]) => {
   await loadMenus()
 }
 
+/* ---------------- 导出多语言字典 ---------------- */
+
+const exportOpen = ref(false)
+const exportLoading = ref(false)
+const exportJson = ref('')
+
+/** 走后台接口拉全量（不分页）的菜单多语言字典：目录 type=0 + 菜单 type=1，不含按钮。 */
+const openExportI18n = async () => {
+  if (exportLoading.value) {
+    return
+  }
+
+  exportLoading.value = true
+  try {
+    const dictionary = await $trpc.sysMenu.i18nDictionary.query()
+    exportJson.value = JSON.stringify(dictionary, null, 2)
+    exportOpen.value = true
+  } finally {
+    exportLoading.value = false
+  }
+}
+
+const copyExportI18n = async () => {
+  try {
+    await navigator.clipboard.writeText(exportJson.value)
+    useToastSuccess($ts('common.copySuccess'))
+  } catch {
+    useToastError($ts('common.copyFailed'))
+  }
+}
+
 onMounted(() => {
   loadMenus()
 })
@@ -196,6 +227,7 @@ watch(
         :can-add="menuPermissions.canAdd.value"
         :can-edit="menuPermissions.canEdit.value"
         :can-del="menuPermissions.canDel.value"
+        :can-export="menuPermissions.canList.value"
         :add-permission="menuPermissions.codes.add"
         :delete-permission="menuPermissions.codes.del"
         :loaded-child-ids="loadedChildIds"
@@ -205,6 +237,7 @@ watch(
         @add-child="row => openOperate({ type: 'add', parentId: row.id, menuType: 1 })"
         @batch-delete="handleBatchDelete"
         @edit="row => openOperate({ type: 'edit', row })"
+        @export-i18n="openExportI18n"
         @load-children="loadMenuChildren"
         @remove="handleRemove"
         @refresh="loadMenus()"
@@ -222,5 +255,21 @@ watch(
       :all-menus="menus"
       @saved="loadMenus()"
     />
+
+    <UModal
+      v-if="exportOpen"
+      v-model:open="exportOpen"
+      :title="$ts('module.system.menu.exportI18nTitle')"
+      :ui="{ content: 'max-w-2xl' }"
+    >
+      <template #body>
+        <p class="mb-3 text-sm text-muted">{{ $ts('module.system.menu.exportI18nHint') }}</p>
+        <pre class="max-h-[60vh] overflow-auto rounded-md bg-gray-50 p-3 text-xs dark:bg-gray-900">{{ exportJson }}</pre>
+      </template>
+      <template #footer>
+        <UButton :label="$ts('common.close')" color="neutral" variant="ghost" @click="exportOpen = false" />
+        <UButton :label="$ts('common.copy')" icon="i-lucide-copy" @click="copyExportI18n" />
+      </template>
+    </UModal>
   </main>
 </template>

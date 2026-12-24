@@ -21,7 +21,7 @@ type BreadcrumbChild = {
 
 const route = useRoute()
 const router = useRouter()
-const { profile } = useRbacProfile()
+const localizedMenus = useLocalizedMenus()
 const themeStore = useThemeStore()
 const openBreadcrumbKey = ref<string | null>(null)
 
@@ -70,7 +70,7 @@ async function navigateToChild(child: BreadcrumbChild, close?: () => void) {
 const routeMeta = computed(() => route.meta as { title?: string })
 
 const breadcrumbs = computed<BreadcrumbItem[]>(() => {
-  const menus = profile.value?.menus ?? []
+  const menus = localizedMenus.value
   const trail = findMenuTrail(menus, route.path)
 
   if (trail && trail.length > 0) {
@@ -78,7 +78,8 @@ const breadcrumbs = computed<BreadcrumbItem[]>(() => {
       const isCurrent = index === trail.length - 1
 
       return {
-        label: isCurrent ? String(routeMeta.value.title || menu.name) : menu.name,
+        // 菜单名已按当前语言本地化；无菜单页面才会走到下面的 route.meta.title 分支
+        label: menu.name,
         icon: normalizeNavigationIcon(menu.icon),
         to: !isCurrent && menu.type !== 0 ? menu.path || undefined : undefined,
         active: isCurrent,

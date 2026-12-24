@@ -5,7 +5,7 @@ import { resolveNavigationMeta } from '#admin/app/utils/navigation'
 
 const route = useRoute()
 const router = useRouter()
-const { profile } = useRbacProfile()
+const localizedMenus = useLocalizedMenus()
 const tabsStore = useTabsStore()
 const themeStore = useThemeStore()
 const { tabs, activePath } = storeToRefs(tabsStore)
@@ -26,8 +26,9 @@ function syncRouteTab() {
     lastSyncedPath = path
   }
 
-  const navMeta = resolveNavigationMeta(profile.value?.menus ?? [], path, meta, path)
-  const homeMeta = resolveNavigationMeta(profile.value?.menus ?? [], '/system/home', { title: '首页' }, '首页')
+  const menus = localizedMenus.value
+  const navMeta = resolveNavigationMeta(menus, path, meta, path)
+  const homeMeta = resolveNavigationMeta(menus, '/system/home', { title: '首页' }, '首页')
 
   tabsStore.ensureHome({
     path: '/system/home',
@@ -48,7 +49,7 @@ function syncRouteTab() {
 }
 
 watch(
-  () => [route.path, routeMeta.value.title, profile.value?.menus] as const,
+  () => [route.path, routeMeta.value.title, localizedMenus.value] as const,
   syncRouteTab,
   { immediate: true }
 )
