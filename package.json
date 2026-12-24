@@ -23,8 +23,7 @@
         "gen:ai:download": "node scripts/codegen-ai.mjs download",
         "db:push": "pnpm --filter xxdl-admin-core db:push",
         "db:pull": "pnpm --filter xxdl-admin-core db:pull",
-        "db:generate": "pnpm --filter xxdl-admin-core db:generate",
-        "seed:admin": "pnpm --filter xxdl-admin-core seed:admin"
+        "db:generate": "pnpm --filter xxdl-admin-core db:generate"
     },
     "devDependencies": {
         "tsx": "4.23.15",

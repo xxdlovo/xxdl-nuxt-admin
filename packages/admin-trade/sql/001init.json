@@ -1,0 +1,8 @@
+{
+  "title": "xxdl-admin-trade 初始化脚本",
+  "description": "xxdl-admin-trade 初始化（重建式）：19 张交易表建表 + 交易模块数据（87 条菜单与角色授权、6 个内置定时任务、会员等级与能力、支付渠道占位配置、示例商品）；需先执行 admin-core 的 001init.sql；仅用于全新环境。",
+  "createdDate": "2026-12-24 15:39:26",
+  "type": "init",
+  "timestamp": 1798097966157,
+  "hash": "38bd143481c177a61f093d3edcae20a119e306dc1a0510bd2c075991c0deb62c"
+}

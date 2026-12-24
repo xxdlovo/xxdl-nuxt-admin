@@ -1,0 +1,8 @@
+{
+  "title": "xxdl-admin-core 初始化脚本",
+  "description": "xxdl-admin-core 初始化（重建式）：25 张表建表 + 精简初始化数据（6 个系统用户、3 个部门、5 个角色、菜单/权限、字典、系统配置、OAuth/OSS 配置占位）；默认密码 adminadmin；仅用于全新环境。",
+  "createdDate": "2026-12-24 15:39:26",
+  "type": "init",
+  "timestamp": 1798097966157,
+  "hash": "3621f9c1776c80e0122c529d562862d28788667c06a9b8e74aa9120c3fff2003"
+}
