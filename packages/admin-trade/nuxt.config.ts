@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
 // ============================================================================
 // 电商层（可选）配置
@@ -13,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 // ============================================================================
 
 const currentDir = fileURLToPath(new URL('.', import.meta.url))
+const sqlDir = resolve(currentDir, 'sql')
 
 export default defineNuxtConfig({
     $meta: {
@@ -26,6 +28,18 @@ export default defineNuxtConfig({
     compatibilityDate: '2025-07-15',
     alias: {
         '#trade': currentDir
+    },
+    runtimeConfig: {
+        // 本模块自己登记的 SQL 迁移目录；admin-core 的启动插件会按 dependsOn 拓扑排序执行。
+        sqlMigrations: {
+            modules: {
+                'admin-trade': {
+                    dir: sqlDir,
+                    order: 20,
+                    dependsOn: ['admin-core']
+                }
+            }
+        }
     },
     nitro: {
         // 服务端打包同样需要 `#trade/*`（Vite 与 Nitro 的别名互不共享）

@@ -1,5 +1,6 @@
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { tryUseNuxt } from '@nuxt/kit'
 // Swagger UI 静态资源的同步逻辑抽在 scripts/ 下，发布前的 prepack 会复用同一份实现。
 import { syncSwaggerUiAssets } from './scripts/sync-swagger.mjs'
 
@@ -93,6 +94,31 @@ export default defineNuxtConfig({
                     delete app.layouts[name]
                 }
             }
+        },
+        // 每个模块在自身 nuxt.config 的 runtimeConfig.sqlMigrations.modules 里登记 SQL 迁移目录。
+        // 这里不硬编码模块名，只把已登记模块的目录挂到 Nitro serverAssets（生产产物携带这些文件）；
+        // 开发期由启动插件直接读源码目录。
+        'nitro:config'(nitroConfig) {
+            const nuxt = tryUseNuxt()
+            if (nuxt?.options.dev ?? process.env.NODE_ENV !== 'production') {
+                return
+            }
+
+            const runtimeConfig = (nuxt?.options.runtimeConfig ?? (nitroConfig as { runtimeConfig?: unknown }).runtimeConfig) as {
+                sqlMigrations?: { modules?: Record<string, { dir?: string }> }
+            } | undefined
+            const modules = runtimeConfig?.sqlMigrations?.modules ?? {}
+            const config = nitroConfig as { serverAssets?: Array<{ baseName: string, dir: string }> }
+            config.serverAssets ||= []
+
+            for (const [name, entry] of Object.entries(modules)) {
+                if (entry?.dir) {
+                    config.serverAssets.push({
+                        baseName: `sql-migrations-${name}`,
+                        dir: entry.dir
+                    })
+                }
+            }
         }
     },
     modules: [
@@ -129,6 +155,17 @@ export default defineNuxtConfig({
         transpile: ['trpc-nuxt']
     },
     runtimeConfig: {
+        // 模块 SQL 迁移登记表：各模块只在自己的 nuxt.config.ts 里补充自己的一项，
+        // admin-core 不硬编码其它模块名。dir 供开发期直接读取；生产产物通过
+        // nitro:config hook 自动转换为 serverAssets。
+        sqlMigrations: {
+            modules: {
+                'admin-core': {
+                    dir: resolve(currentDir, 'sql'),
+                    order: 10
+                }
+            }
+        },
         demoMode: process.env.NUXT_DEMO_MODE === 'true',
         // OpenAPI 文档端点开关（/api/openapi.json、/api/docs）。
         // 默认开启；设置 NUXT_OPENAPI_ENABLED=false 可整体关闭并返回 404。

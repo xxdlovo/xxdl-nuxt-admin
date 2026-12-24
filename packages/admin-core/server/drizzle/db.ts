@@ -20,7 +20,7 @@ const poolMetrics = {
 };
 
 /** 解析后的数据库连接参数 */
-type DbConnectionConfig = {
+export type DbConnectionConfig = {
     host: string
     port: number
     user: string
@@ -56,20 +56,31 @@ function parseDatabaseUrl(raw: string): DbConnectionConfig {
  * `DATABASE_URL` 是业务项目最省事的接入方式：一行连接串即可，
  * 不需要分别设置 host/user/password/database。
  */
-function resolveDbConfig(config: ReturnType<typeof useRuntimeConfig>): DbConnectionConfig {
-    const directUrl = process.env.DATABASE_URL || (config.databaseUrl as string | undefined)
+export type DbConfigSource = {
+    databaseUrl?: unknown
+    db?: {
+        host?: unknown
+        port?: unknown
+        user?: unknown
+        password?: unknown
+        database?: unknown
+    }
+}
+
+export function resolveDbConfig(config: DbConfigSource): DbConnectionConfig {
+    const directUrl = process.env.DATABASE_URL || (typeof config.databaseUrl === 'string' ? config.databaseUrl : undefined)
 
     if (directUrl) {
         return parseDatabaseUrl(directUrl)
     }
 
     return {
-        host: process.env.DB_HOST || config.db.host,
+        host: process.env.DB_HOST || String(config.db?.host ?? ''),
         // 端口：DB_PORT 优先，其次 NUXT_DB_PORT（写入 runtimeConfig.db.port），最后回落 MySQL 默认 3306
-        port: Number(process.env.DB_PORT || config.db.port || 3306),
-        user: process.env.DB_USER || config.db.user,
-        password: process.env.DB_PASSWORD || config.db.password,
-        database: process.env.DB_DATABASE || config.db.database,
+        port: Number(process.env.DB_PORT || config.db?.port || 3306),
+        user: process.env.DB_USER || String(config.db?.user ?? ''),
+        password: process.env.DB_PASSWORD || String(config.db?.password ?? ''),
+        database: process.env.DB_DATABASE || String(config.db?.database ?? ''),
     }
 }
 
