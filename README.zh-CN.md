@@ -169,7 +169,7 @@ pnpm install
 cp apps/demo/.env.example apps/demo/.env
 ```
 
-在 `apps/demo/.env` 中配置数据库连接（`DB_HOST`、`DB_DATABASE`、`DB_USER`、`DB_PASSWORD`，或 `DATABASE_URL`）、会话密钥（`NUXT_SESSION_PASSWORD`）以及站点公开地址（`NUXT_PUBLIC_SITE_URL`）。`NUXT_PUBLIC_SITE_URL` 用于 canonical、sitemap、Open Graph 和 `llms.txt`；本地开发可留空（默认 `http://localhost:3001`），生产构建必须设置。全部环境变量可参考 `apps/demo/.env.example`。
+在 `apps/demo/.env` 中配置数据库连接（`DB_HOST`、`DB_DATABASE`、`DB_USER`、`DB_PASSWORD`，或 `DATABASE_URL`）、应用密钥（`NUXT_APP_SECRET`）以及站点公开地址（`NUXT_PUBLIC_SITE_URL`）。`NUXT_APP_SECRET` 生产环境必填，同时用于 Nuxt session、验证码签名、“记住我”和代码生成短期令牌。`NUXT_PUBLIC_SITE_URL` 用于 canonical、sitemap、Open Graph 和 `llms.txt`；本地开发可留空（默认 `http://localhost:3001`），生产构建必须设置。全部环境变量可参考 `apps/demo/.env.example`。
 
 启动开发服务：
 

@@ -34,8 +34,8 @@ type CaptchaRuntimeConfig = {
 function getSecret(event: H3Event) {
     const secret = getSessionSecret(event)
     if (!secret) {
-        // 项目要求必须配置 NUXT_SESSION_PASSWORD；缺失时验证码无法安全签发。
-        throw new Error('NUXT_SESSION_PASSWORD is required for captcha signing')
+        // 项目要求必须配置 NUXT_APP_SECRET；缺失时验证码无法安全签发。
+        throw new Error('NUXT_APP_SECRET is required for captcha signing')
     }
 
     return secret

@@ -159,8 +159,8 @@ DATABASE_URL=mysql://root:password@127.0.0.1:3306/nuxt_admin
 # DB_USER=root
 # DB_PASSWORD=
 
-# Session 密钥，必须是 32 位以上随机字符串
-NUXT_SESSION_PASSWORD=please-change-to-a-random-32-char-secret
+# Session / 验证码 / 记住我 / 代码生成短期令牌共用密钥，必须至少 32 位随机字符串
+NUXT_APP_SECRET=please-change-to-a-random-32-char-secret
 
 # 可选：演示模式（禁止所有新增/修改/删除）
 NUXT_DEMO_MODE=false

@@ -456,7 +456,7 @@
           "tablesFailed": "读取生成配置失败",
           "planFailed": "生成计划失败",
           "promptFailed": "生成 AI 提示词失败",
-          "tokenUnavailable": "无法签发短期令牌，请检查 NUXT_SESSION_PASSWORD 或 NUXT_CODEGEN_TOKEN",
+      "tokenUnavailable": "无法签发短期令牌，请检查 NUXT_APP_SECRET 或 NUXT_CODEGEN_TOKEN",
           "downloadFailed": "下载生成代码失败"
         }
       },

@@ -178,9 +178,9 @@ export default defineNuxtConfig({
         codegenToken: process.env.NUXT_CODEGEN_TOKEN ?? '',
         // 列表行「AI」按钮默认复制 15 分钟短期令牌；设为 true 才复制长期 NUXT_CODEGEN_TOKEN。
         codegenCopySecret: process.env.NUXT_CODEGEN_COPY_SECRET === 'true',
-        // nuxt-auth-utils 会把该配置传给 h3 的 useSession，
+        // nuxt-auth-utils 会把该配置传给 Nuxt session，
         // 登录接口 setUserSession 和客户端 /api/_auth/session 会共用这些 Cookie 规则。
-        // password 自 0.6 起不再接受配置项，只能通过 NUXT_SESSION_PASSWORD 环境变量注入。
+        // Nuxt 4.6+ 的 session 密钥是 appSecret（NUXT_APP_SECRET），不再使用 session.password。
         session: {
             cookie: {
                 path: '/',
@@ -207,7 +207,11 @@ export default defineNuxtConfig({
             // 是否展示"演示账号"快捷入口。正式部署应保持 false。
             demoMode: process.env.NUXT_DEMO_MODE === 'true',
             // AI 一键接入：浏览器内可签发 15 分钟短期令牌；长期令牌用于外部 CLI
-            codegenAiEnabled: Boolean(process.env.NUXT_SESSION_PASSWORD || process.env.NUXT_CODEGEN_TOKEN)
+            codegenAiEnabled: Boolean(
+                process.env.NUXT_APP_SECRET
+                || process.env.NUXT_SESSION_PASSWORD
+                || process.env.NUXT_CODEGEN_TOKEN
+            )
         }
     },
     nitro: {

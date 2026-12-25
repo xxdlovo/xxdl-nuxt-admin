@@ -456,7 +456,7 @@
           "tablesFailed": "Failed to load generator configs",
           "planFailed": "Failed to build generation plan",
           "promptFailed": "Failed to build AI prompt",
-          "tokenUnavailable": "Cannot issue a short-lived token; check NUXT_SESSION_PASSWORD or NUXT_CODEGEN_TOKEN",
+      "tokenUnavailable": "Cannot issue a short-lived token; check NUXT_APP_SECRET or NUXT_CODEGEN_TOKEN",
           "downloadFailed": "Failed to download generated code"
         }
       },

@@ -5,8 +5,8 @@ import { getSessionSecret } from '#admin/server/utils/sessionSecret'
 /**
  * “记住我”的凭据存储。
  *
- * 不把密码写进 localStorage，而是用 NUXT_SESSION_PASSWORD 派生的 AES-256-GCM
- * 密钥加密后放进 HttpOnly Cookie；登录页通过同源接口读取并回填。
+ * 不把密码写进 localStorage，而是用 NUXT_APP_SECRET（兼容旧 NUXT_SESSION_PASSWORD）
+ * 派生的 AES-256-GCM 密钥加密后放进 HttpOnly Cookie；登录页通过同源接口读取并回填。
  *
  * 这是“预填密码”能做到的相对安全方案，但密码最终仍会回到浏览器内存，
  * 因此只适合内部后台；对公网高安全场景建议改用长期会话/自动登录令牌。

@@ -169,7 +169,7 @@ Configure the environment:
 cp apps/demo/.env.example apps/demo/.env
 ```
 
-Set database connection values (`DB_HOST`, `DB_DATABASE`, `DB_USER`, `DB_PASSWORD`, or `DATABASE_URL`), the session secret (`NUXT_SESSION_PASSWORD`), and the public site URL (`NUXT_PUBLIC_SITE_URL`) in `apps/demo/.env`. `NUXT_PUBLIC_SITE_URL` is used by canonical URLs, sitemap, Open Graph and `llms.txt`; it can be left empty for local development (defaults to `http://localhost:3001`), but is required for production builds. See `apps/demo/.env.example` for all available environment variables.
+Set database connection values (`DB_HOST`, `DB_DATABASE`, `DB_USER`, `DB_PASSWORD`, or `DATABASE_URL`), the application secret (`NUXT_APP_SECRET`), and the public site URL (`NUXT_PUBLIC_SITE_URL`) in `apps/demo/.env`. `NUXT_APP_SECRET` is required in production and is shared by Nuxt sessions, captcha signing, remembered login and codegen short-lived tokens. `NUXT_PUBLIC_SITE_URL` is used by canonical URLs, sitemap, Open Graph and `llms.txt`; it can be left empty for local development (defaults to `http://localhost:3001`), but is required for production builds. See `apps/demo/.env.example` for all available environment variables.
 
 Start the development server:
 
