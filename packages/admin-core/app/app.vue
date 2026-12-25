@@ -46,7 +46,6 @@ const themeColor = computed(() => {
   const neutralScale = resolveThemeShadeScale(resolvedThemeColors.value.neutral)
   return colorMode.value === 'dark' ? neutralScale[900] : neutralScale[50]
 })
-const canonicalPath = computed(() => route.path.replace(/\/+$/, '') || '/')
 const pageTransition = computed(() => {
   // 文档页使用异步 Markdown 查询、ContentRenderer 和嵌套 UPage。
   // 根组件会把该值显式传给 NuxtPage，因此仅在页面元数据中关闭过渡还不够；
@@ -78,17 +77,13 @@ useHead({
     { key: 'theme-color', name: 'theme-color', content: themeColor }
   ],
   link: [
-    { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' },
-    { rel: 'canonical', href: `https://ui.nuxt.com${canonicalPath.value}` }
+    { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' }
   ],
   style: [
     { innerHTML: radius, id: 'nuxt-ui-radius', tagPriority: -2 },
     { innerHTML: blackAsPrimary, id: 'nuxt-ui-black-as-primary', tagPriority: -2 },
     { innerHTML: themeColorStyles, id: 'nuxt-ui-theme-colors', tagPriority: -1 }
-  ],
-  htmlAttrs: {
-    lang: 'en'
-  }
+  ]
 })
 </script>
 

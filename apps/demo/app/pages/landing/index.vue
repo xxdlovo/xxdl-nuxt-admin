@@ -27,12 +27,30 @@ const { content: page, locale } = useLandingLocale()
 const laConfig = { id: '3QgZUAv8LBLeVflg', ck: '3QgZUAv8LBLeVflg' }
 const laRetryTimer = ref<number>()
 
-useSeoMeta({
-  title: () => page.value.seo.title,
-  ogTitle: () => page.value.seo.title,
-  description: () => page.value.seo.description,
-  ogDescription: () => page.value.seo.description,
-  twitterCard: 'summary_large_image'
+useSiteSeo({
+  title: computed(() => page.value.seo.title),
+  description: computed(() => page.value.seo.description),
+  type: 'website',
+  locale: computed(() => locale.value === 'zh' ? 'zh_CN' : 'en_US'),
+  path: '/',
+  image: '/images/dashboard.png',
+  jsonLd: ({ siteUrl, imageUrl }) => [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'NuxtAdmin',
+      url: `${siteUrl}/`,
+      description: page.value.seo.description,
+      inLanguage: ['zh-CN', 'en']
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      name: 'NuxtAdmin',
+      url: `${siteUrl}/`,
+      logo: imageUrl
+    }
+  ]
 })
 
 useHead({

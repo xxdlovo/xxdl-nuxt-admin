@@ -35,6 +35,8 @@ export default defineNuxtConfig({
 })
 ```
 
+如果宿主同时包含需要 SEO 的公开页面，不要设置顶层 `ssr: false`；保持 Nuxt 默认 SSR，并用 `routeRules` 让后台保持 SPA（例如 `'/**': { ssr: false }` 后再对公开路由设置 `ssr: true`）。
+
 需要电商能力（会员 / 商品 / 订单 / 支付 / 钱包）时改为引入 [`xxdl-admin-trade`](https://www.npmjs.com/package/xxdl-admin-trade)，它会自动带上本层。
 
 ### ⚠️ 不要自建 `app/app.vue`

@@ -19,8 +19,8 @@ export default defineNuxtConfig({
 
     compatibilityDate: '2025-07-15',
 
-    // 后台是 SPA：主题、标签页、侧边栏状态都直接读写 localStorage。
-    // 基座已对 /system/** 单独关闭 SSR，这里保持一致。
+    // 后台是 SPA：主题、标签页、侧边栏状态都直接读写 localStorage，
+    // 因此 playground 自身保持 SPA 渲染。
     ssr: false,
 
     devServer: {

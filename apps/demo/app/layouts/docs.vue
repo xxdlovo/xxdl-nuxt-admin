@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content'
+import { useContentSearch } from '@nuxt/ui/composables'
 
 // 文档区域使用独立布局，避免复用后台布局时带入登录后的侧边栏和标签页。
 // 三个导航入口始终保持可见，方便在测试文档、落地页和后台之间来回跳转。
 const route = useRoute()
+
+useHead({
+  htmlAttrs: {
+    lang: 'zh-CN'
+  }
+})
 
 type DocsCollection = 'content' | 'moduleA'
 
@@ -63,17 +70,6 @@ function querySiteNavigation(collection: DocsCollection) {
     : queryCollectionNavigation('content')
 }
 
-function querySiteSearchSections(collection: DocsCollection) {
-  const options = {
-    // Markdown 中 Shiki 注入的 style 节点不属于正文；搜索时排除它，避免结果片段混入 CSS。
-    ignoredTags: ['style']
-  }
-
-  return collection === 'moduleA'
-    ? queryCollectionSearchSections('moduleA', options)
-    : queryCollectionSearchSections('content', options)
-}
-
 const { data: navigation } = await useAsyncData(
   () => `docs-navigation-${docsSite.value.collection}`,
   () => querySiteNavigation(docsSite.value.collection),
@@ -82,12 +78,44 @@ const { data: navigation } = await useAsyncData(
   { watch: [docsSite] }
 )
 
-const { data: searchSections } = await useAsyncData(
-  () => `docs-search-sections-${docsSite.value.collection}`,
-  () => querySiteSearchSections(docsSite.value.collection),
-  // 搜索数据必须与当前站点同步切换，避免 Module A 搜到默认系统文档。
-  { watch: [docsSite] }
-)
+type SearchSection = {
+  id: string
+  title: string
+  titles: string[]
+  level: number
+  content: string
+}
+
+// 搜索索引体积较大（当前约 569 kB），不能放进每个文档页的 SSR payload。
+// 改为由构建期预渲染的静态 JSON 提供，只在搜索弹窗打开时按需加载。
+const { open: searchOpen } = useContentSearch()
+const searchCache = reactive(new Map<DocsCollection, SearchSection[]>())
+const searchPending = reactive(new Set<DocsCollection>())
+
+async function ensureSearchSections(collection: DocsCollection) {
+  if (searchCache.has(collection) || searchPending.has(collection)) {
+    return
+  }
+
+  searchPending.add(collection)
+  try {
+    const sections = await $fetch<SearchSection[]>(`/search-index/${collection}.json`)
+    searchCache.set(collection, sections)
+  } catch (error) {
+    console.error('[docs-search] failed to load search sections', error)
+  } finally {
+    searchPending.delete(collection)
+  }
+}
+
+watch([searchOpen, docsSite], ([isOpen, site]) => {
+  if (isOpen) {
+    void ensureSearchSections(site.collection)
+  }
+})
+
+const searchSections = computed(() => searchCache.get(docsSite.value.collection) || [])
+const searchLoading = computed(() => !searchCache.has(docsSite.value.collection) && searchPending.has(docsSite.value.collection))
 
 // Content 集合的页面路径都以 `/` 为根，而应用层根据站点挂在不同的路由前缀下。
 // 此处递归保留导航树结构，并只在展示导航前添加当前站点的应用路由前缀。
@@ -246,6 +274,7 @@ const docsSearchSections = computed(() => {
     <UContentSearch
       :navigation="docsNavigation"
       :files="docsSearchSections"
+      :loading="searchLoading"
       placeholder="搜索文档"
     />
   </div>

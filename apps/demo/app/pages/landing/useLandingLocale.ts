@@ -23,7 +23,9 @@ export function useLandingLocale() {
 
   // i18n 模块优先从该 Cookie 恢复语言；仅在首次访问没有 Cookie 时写入当前默认值。
   locale.value = normalizeLocale($getLocale())
-  localeCookie.value ||= locale.value
+  if (import.meta.client) {
+    localeCookie.value ||= locale.value
+  }
 
   const content = computed(() => contentByLocale[locale.value])
   const locales = computed(() => $getLocales().map(item => ({

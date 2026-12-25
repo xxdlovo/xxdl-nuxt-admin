@@ -49,14 +49,79 @@ function collectRawRoutes(dir: string, prefix = ''): string[] {
     return routes
 }
 
+/**
+ * 扫描文档页面路由（用于构建期预渲染 HTML），与文档站的 `/docs/...` 路由对应。
+ * 根 index.md 在默认文档站里是门户页（`/docs/main` 会重定向），是否生成根路由由 includeRoot 决定。
+ */
+function collectDocPageRoutes(dir: string, routePrefix: string, includeRoot: boolean, prefix = ''): string[] {
+    const routes: string[] = []
+
+    for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry)
+
+        if (statSync(full).isDirectory()) {
+            const segment = entry.replace(/^\d+\./, '')
+            routes.push(...collectDocPageRoutes(full, routePrefix, includeRoot, `${prefix}/${segment}`))
+            continue
+        }
+
+        if (!entry.endsWith('.md')) {
+            continue
+        }
+
+        const name = entry.replace(/^\d+\./, '').replace(/\.md$/, '')
+        const path = name === 'index' ? prefix : `${prefix}/${name}`
+
+        if (!path) {
+            if (includeRoot) {
+                routes.push(routePrefix)
+            }
+            continue
+        }
+
+        routes.push(`${routePrefix}${path}`)
+    }
+
+    return routes
+}
+
+const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3001'
+
 export default defineNuxtConfig({
     // 演示站接入完整能力（基座 + 电商层）。
     // 只需要系统管理的项目写 extends: ['xxdl-admin-core'] 即可，无需安装电商层。
     extends: ['../../packages/admin-trade'],
     compatibilityDate: '2025-07-15',
     devtools: { enabled: true },
-    // 后台页面统一 SPA（基座已对 /system/** 关闭 SSR），演示站也沿用同一渲染模式
-    ssr: false,
+    // 顶层保持 Nuxt 默认 SSR；用 routeRules 让全站默认 SPA，再只为文档/落地页开启 SSR。
+    app: {
+        head: {
+            htmlAttrs: {
+                lang: 'zh-CN'
+            }
+        }
+    },
+    routeRules: {
+        // 默认全部按 SPA 渲染（后台、登录、注册等自动继承）
+        '/**': { ssr: false },
+        // 需要 SEO 的公开页面开启 SSR
+        '/': { ssr: true, prerender: true },
+        '/landing': { ssr: true },
+        '/docs/**': { ssr: true },
+        // 仅补充 noindex headers，ssr 继承自 /** 
+        '/system/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+        '/login': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+        '/register': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+        '/raw/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+        '/search-index/**': { headers: { 'X-Robots-Tag': 'noindex' } },
+        '/llms.txt': { headers: { 'X-Robots-Tag': 'noindex' } },
+        '/llms-full.txt': { headers: { 'X-Robots-Tag': 'noindex' } }
+    },
+    runtimeConfig: {
+        public: {
+            siteUrl
+        }
+    },
     modules: [
         // nuxt-llms 必须排在 '@nuxt/content' 之前：
         // @nuxt/content 在自身 setup 时用 hasNuxtModule('nuxt-llms') 判断是否安装
@@ -75,7 +140,7 @@ export default defineNuxtConfig({
         // 构建期必须设置 NUXT_PUBLIC_SITE_URL（CI 里按站点域名传），否则会回落成
         // localhost，导致 llms.txt 里的链接无法访问。
         // 预渲染策略：llms.txt 在构建期生成静态文件，链接域名必须构建时就确定。
-        domain: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3001',
+        domain: siteUrl,
         title: 'xxdl-nuxt-admin 文档',
         description: '全栈 Nuxt 4 后台系统：分层架构、RBAC、会员能力与配额、支付与钱包、缓存与任务约定',
         // 显式声明集合，避免自动生成的 section 标题变成 "Content"/"ModuleA"。
@@ -103,7 +168,18 @@ export default defineNuxtConfig({
             // 这些 markdown 仍能直接从静态产物返回。
             routes: [
                 '/llms-full.txt',
-                ...new Set([...collectRawRoutes('doc/main'), ...collectRawRoutes('doc/moduleA')])
+                '/sitemap.xml',
+                '/robots.txt',
+                '/search-index/content.json',
+                '/search-index/moduleA.json',
+                '/',
+                '/landing',
+                ...new Set([
+                    ...collectRawRoutes('doc/main'),
+                    ...collectRawRoutes('doc/moduleA'),
+                    ...collectDocPageRoutes('doc/main', '/docs/main', false),
+                    ...collectDocPageRoutes('doc/moduleA', '/docs/module-a', true)
+                ])
             ]
         }
     },

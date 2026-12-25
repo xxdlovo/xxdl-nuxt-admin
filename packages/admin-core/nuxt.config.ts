@@ -74,13 +74,6 @@ export default defineNuxtConfig({
             ]
         }
     },
-    // 后台页面统一使用 SPA 渲染：
-    // 本层大量代码直接访问 window/localStorage（主题、tabs、侧边栏状态），
-    // 且登录态由 nuxt-auth-utils 的 session cookie 承担，无需服务端渲染。
-    // 宿主的 SSR 不受影响，只有 /system/** 关闭。
-    routeRules: {
-        '/system/**': { ssr: false }
-    },
     hooks: {
         // dev 与 build 之前都把 Swagger UI 资源同步到本层 public/（见文件顶部说明）
         'build:before'() {

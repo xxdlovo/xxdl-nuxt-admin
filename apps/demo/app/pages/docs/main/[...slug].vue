@@ -54,9 +54,47 @@ const docsSurround = computed(() => {
 
 const docsNavigation = inject<Ref<ContentNavigationItem[]>>('docs-navigation', ref([]))
 
-useSeoMeta({
-  title: () => page.value?.title || '文档',
-  description: () => page.value?.description || 'Nuxt Content 测试文档页面'
+type SeoDoc = {
+  updatedAt?: string | number
+  date?: string | number
+  meta?: { updatedAt?: string | number }
+}
+
+const seoTitle = computed(() => page.value?.title || '文档')
+const seoDescription = computed(() => page.value?.description || 'Nuxt Content 测试文档页面')
+const seoModifiedTime = computed(() => {
+  const doc = page.value as (typeof page.value & SeoDoc) | null | undefined
+  return doc?.updatedAt ?? doc?.date ?? doc?.meta?.updatedAt
+})
+
+useSiteSeo({
+  title: seoTitle,
+  description: seoDescription,
+  type: 'article',
+  modifiedTime: seoModifiedTime,
+  locale: 'zh_CN',
+  titleTemplate: title => (title ? `${title} - NuxtAdmin 文档` : 'NuxtAdmin 文档'),
+  jsonLd: ({ canonicalUrl, siteUrl, imageUrl }) => [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline: seoTitle.value,
+      description: seoDescription.value,
+      url: canonicalUrl,
+      image: imageUrl,
+      ...(seoModifiedTime.value ? { dateModified: new Date(seoModifiedTime.value).toISOString() } : {}),
+      publisher: { '@type': 'Organization', name: 'NuxtAdmin', url: siteUrl }
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '首页', item: `${siteUrl}/` },
+        { '@type': 'ListItem', position: 2, name: '文档', item: `${siteUrl}/docs/main/getting-started` },
+        { '@type': 'ListItem', position: 3, name: seoTitle.value, item: canonicalUrl }
+      ]
+    }
+  ]
 })
 </script>
 

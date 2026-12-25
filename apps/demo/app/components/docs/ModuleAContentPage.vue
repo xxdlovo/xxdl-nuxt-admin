@@ -52,9 +52,24 @@ const docsSurround = computed(() => {
 // docs 布局会按当前路由提供 Module A 集合专属导航；保留空数组作为独立渲染时的安全回退。
 const docsNavigation = inject<Ref<ContentNavigationItem[]>>('docs-navigation', ref([]))
 
-useSeoMeta({
-  title: () => page.value?.title || '业务 A 文档',
-  description: () => page.value?.description || '业务 A 文档页面'
+const seoTitle = computed(() => page.value?.title || '业务 A 文档')
+const seoDescription = computed(() => page.value?.description || '业务 A 文档页面')
+
+useSiteSeo({
+  title: seoTitle,
+  description: seoDescription,
+  type: 'article',
+  locale: 'zh_CN',
+  titleTemplate: title => (title ? `${title} - 业务 A 文档` : '业务 A 文档'),
+  jsonLd: ({ canonicalUrl, siteUrl, imageUrl }) => ({
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: seoTitle.value,
+    description: seoDescription.value,
+    url: canonicalUrl,
+    image: imageUrl,
+    publisher: { '@type': 'Organization', name: 'NuxtAdmin', url: siteUrl }
+  })
 })
 </script>
 
