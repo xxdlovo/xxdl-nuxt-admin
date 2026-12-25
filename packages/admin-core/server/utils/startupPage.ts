@@ -17,14 +17,14 @@ function escapeHtml(value: string) {
  * 启动/升级期间返回给浏览器的独立加载页。
  *
  * - 不依赖 Nuxt 运行时资源，迁移还没完成/数据库不可用时也能稳定显示；
- * - 普通用户只看到「系统正在升级，请等待自动刷新」；
+ * - 普通用户只看到「系统正在升级，请升级完成后手动刷新」；
  * - 仅当详情接口返回成功（本地环境或后端鉴权通过）时才动态创建「查看详情」按钮；
  * - 详情面板展示模块/任务顺序、状态、耗时、错误以及启动日志。
  */
 export function renderStartupPage(options: StartupPageOptions = {}): string {
     const appName = (options.appName || '').trim()
     const title = options.title || (appName ? `${appName} System Upgrade` : 'System Upgrade')
-    const message = options.message || 'System is upgrading, please wait for auto-refresh'
+    const message = options.message || 'System is upgrading, please refresh after it completes'
     const pageTitle = escapeHtml(title)
     const safeMessage = escapeHtml(message)
     const brand = appName
@@ -37,7 +37,6 @@ export function renderStartupPage(options: StartupPageOptions = {}): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${pageTitle}</title>
-<noscript><meta http-equiv="refresh" content="3"></noscript>
 <style>
 :root { color-scheme: light dark; --bg:#f4f6fb; --card:rgba(255,255,255,.86); --card-solid:#ffffff; --text:#111827; --muted:#6b7280; --border:rgba(148,163,184,.28); --accent:#2563eb; --accent-soft:rgba(37,99,235,.12); --success:#16a34a; --danger:#dc2626; --warn:#d97706; --log-bg:#0f172a; --log-text:#cbd5e1; --shadow:0 24px 60px rgba(15,23,42,.12); }
 @media (prefers-color-scheme: dark) { :root { --bg:#070b16; --card:rgba(17,24,39,.82); --card-solid:#111827; --text:#e5e7eb; --muted:#9ca3af; --border:rgba(148,163,184,.22); --accent:#60a5fa; --accent-soft:rgba(96,165,250,.14); --success:#4ade80; --danger:#f87171; --warn:#fbbf24; --log-bg:#020617; --log-text:#cbd5e1; --shadow:0 24px 60px rgba(0,0,0,.45); } }
@@ -58,6 +57,8 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
 .progress span { display:block; width:40%; height:100%; border-radius:999px; background:var(--accent); animation:slide 1.5s ease-in-out infinite; }
 @keyframes slide { 0% { transform:translateX(-110%); } 100% { transform:translateX(360%); } }
 .hint { font-size:13px; color:var(--muted); margin:0; line-height:1.6; }
+.refresh-link { display:inline-block; margin-top:18px; appearance:none; border:1px solid var(--border); background:var(--card-solid); color:var(--text); border-radius:999px; padding:9px 18px; font-size:13px; font-weight:500; text-decoration:none; transition: border-color .15s ease, color .15s ease; }
+.refresh-link:hover { border-color:var(--accent); color:var(--accent); }
 .detail-btn { margin-top:24px; appearance:none; border:1px solid var(--border); background:var(--card-solid); color:var(--text); border-radius:999px; padding:9px 18px; font-size:13px; font-weight:500; cursor:pointer; transition: border-color .15s ease, color .15s ease, transform .15s ease; }
 .detail-btn:hover { border-color:var(--accent); color:var(--accent); transform:translateY(-1px); }
 .detail-btn[hidden] { display:none; }
@@ -100,12 +101,16 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
       <h1>${pageTitle}</h1>
       <p class="message">${safeMessage}</p>
       <div class="progress" aria-hidden="true"><span></span></div>
-      <p class="hint">The page will refresh automatically after the upgrade completes. Please keep this page open.</p>
+      <p class="hint">After the upgrade completes, refresh this page to continue.</p>
+      <a class="refresh-link" href="">Refresh Page</a>
     </div>
     <section id="detail-panel" class="panel" hidden>
       <div class="panel-head">
         <strong>Upgrade Details</strong>
-        <button id="detail-close" class="close-btn" type="button">Close</button>
+        <div>
+          <button id="detail-refresh" class="close-btn" type="button">Refresh Details</button>
+          <button id="detail-close" class="close-btn" type="button">Close</button>
+        </div>
       </div>
       <div id="detail-meta" class="meta"></div>
       <div id="detail-error" class="error-box" hidden></div>
@@ -119,7 +124,6 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
 </div>
 <script>
 (function () {
-  var STATUS_URL = '/api/system/startup/status'
   var DETAIL_URL = '/api/system/startup/detail'
   var PHASE_LABEL = { checking: 'Checking', upgrading: 'Upgrading', ready: 'Completed', failed: 'Failed' }
   var STATUS_LABEL = { pending: 'Pending', running: 'Running', success: 'Done', failed: 'Failed' }
@@ -127,7 +131,6 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
   var detailAllowed = false
   var lastDetail = null
   var panelOpen = false
-  var detailTimer = null
 
   var card = document.querySelector('.card')
   var toggleBtn = document.createElement('button')
@@ -138,6 +141,7 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
   toggleBtn.hidden = true
   if (card) card.appendChild(toggleBtn)
   var closeBtn = document.getElementById('detail-close')
+  var refreshDetailBtn = document.getElementById('detail-refresh')
   var panel = document.getElementById('detail-panel')
   var metaEl = document.getElementById('detail-meta')
   var errorEl = document.getElementById('detail-error')
@@ -218,10 +222,6 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
     renderLogs(data.logs)
   }
 
-  function stopDetailPolling() {
-    if (detailTimer) { clearInterval(detailTimer); detailTimer = null }
-  }
-
   function loadDetail(silent) {
     return fetch(DETAIL_URL, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (res) {
@@ -229,7 +229,6 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
           detailAllowed = false
           if (toggleBtn) toggleBtn.hidden = true
           if (panelOpen) {
-            stopDetailPolling()
             panelOpen = false
             panel.hidden = true
           }
@@ -258,15 +257,12 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
     toggleBtn.textContent = 'Hide Details'
     renderDetail(lastDetail)
     loadDetail(false)
-    stopDetailPolling()
-    detailTimer = setInterval(function () { loadDetail(true) }, 1000)
   }
 
   function closeDetail() {
     panelOpen = false
     panel.hidden = true
     toggleBtn.textContent = 'View Details'
-    stopDetailPolling()
   }
 
   if (toggleBtn) {
@@ -275,23 +271,9 @@ h1 { font-size:22px; line-height:1.35; margin:0 0 12px; font-weight:650; letter-
     })
   }
   if (closeBtn) closeBtn.addEventListener('click', closeDetail)
+  if (refreshDetailBtn) refreshDetailBtn.addEventListener('click', function () { loadDetail(false) })
 
   loadDetail(false)
-
-  function checkStatus() {
-    fetch(STATUS_URL, { credentials: 'same-origin', cache: 'no-store' })
-      .then(function (res) {
-        if (!res.ok) return null
-        return res.json()
-      })
-      .then(function (data) {
-        if (data && data.ready === true) window.location.reload()
-      })
-      .catch(function () {})
-  }
-
-  checkStatus()
-  setInterval(checkStatus, 1500)
 })()
 </script>
 </body>

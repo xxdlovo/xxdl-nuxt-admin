@@ -95,6 +95,5 @@ useHead({
     <ClientOnly>
       <BaseWatermark />
     </ClientOnly>
-    <StartupGate />
   </UApp>
 </template>

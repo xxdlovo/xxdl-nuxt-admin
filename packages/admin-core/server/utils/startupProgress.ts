@@ -238,11 +238,6 @@ export function isStartupBlocked() {
     return state.phase !== 'ready'
 }
 
-/** 供公开状态接口使用：只暴露 ready 布尔值，禁止添加任何其它字段。 */
-export function getPublicStartupStatus(): { ready: boolean } {
-    return { ready: state.phase === 'ready' }
-}
-
 /** 供运维详情接口使用：返回按顺序的任务元数据，不含 SQL 正文/配置/密钥。 */
 export function getStartupDetail(): StartupDetail {
     return {

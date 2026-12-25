@@ -3,7 +3,6 @@ import { isStartupBlocked } from '#admin/server/utils/startupProgress'
 import { renderStartupPage } from '#admin/server/utils/startupPage'
 
 const STARTUP_API_PATHS = new Set([
-    '/api/system/startup/status',
     '/api/system/startup/detail'
 ])
 
@@ -16,7 +15,7 @@ function isStaticPath(pathname: string) {
 /**
  * 启动门禁：服务启动/迁移检查与执行期间，所有业务请求都先落到升级加载页或 503。
  *
- * - 公开状态/运维详情接口放行（详情自身做后端鉴权）
+ * - 运维详情接口放行（详情自身做后端鉴权）
  * - 浏览器文档请求返回独立加载页（内联 CSS/JS，不依赖 Nuxt 资源），普通用户只看到通用提示
  * - 其它 API/请求返回 503 通用 JSON，不返回任何细节
  * - 预渲染阶段直接跳过（构建期不需要这个门禁）
@@ -59,6 +58,6 @@ export default defineEventHandler(async (event) => {
     setHeader(event, 'content-type', 'application/json; charset=utf-8')
     await send(event, JSON.stringify({
         code: 'system.upgrading',
-        message: 'System is upgrading, please wait for auto-refresh'
+        message: 'System is upgrading, please refresh after it completes'
     }), 'application/json')
 })
