@@ -19,6 +19,14 @@ const { data: page } = await useAsyncData(
   { watch: [() => props.contentPath] }
 )
 
+if (!page.value) {
+  throw createError({
+    statusCode: 404,
+    statusMessage: '文档不存在',
+    fatal: true
+  })
+}
+
 const { data: surround } = await useAsyncData(
   () => `module-a-docs-surround-${props.contentPath}`,
   () => queryCollectionItemSurroundings('moduleA', props.contentPath, {

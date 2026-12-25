@@ -20,6 +20,10 @@ const open = ref(false)
 const isSmallScreen = ref(false)
 const menus = useLocalizedMenus()
 
+useSeoMeta({
+  robots: 'noindex, nofollow'
+})
+
 const modeMap: Record<LayoutMode, Component> = {
   vertical: LayoutVertical,
   'vertical-mix': LayoutVerticalMix,

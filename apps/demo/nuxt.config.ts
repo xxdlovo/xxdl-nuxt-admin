@@ -85,7 +85,27 @@ function collectDocPageRoutes(dir: string, routePrefix: string, includeRoot: boo
     return routes
 }
 
-const siteUrl = process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3001'
+const isProduction = process.env.NODE_ENV === 'production'
+const siteUrlEnv = process.env.NUXT_PUBLIC_SITE_URL?.trim()
+const isBuildCommand = process.argv.includes('build')
+    || process.argv.includes('generate')
+    || ['build', 'generate'].includes(process.env.npm_lifecycle_event || '')
+const siteUrl = (siteUrlEnv || 'http://localhost:3001').replace(/\/+$/, '')
+
+const securityHeaders = {
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'SAMEORIGIN',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+    // CSP 先使用 Report-Only 观察，确认 Nuxt hydration、Shiki 样式和 51.la 脚本后
+    // 再逐步收紧为强制策略，避免直接阻断页面功能。
+    'Content-Security-Policy-Report-Only': "default-src 'self'; script-src 'self' 'unsafe-inline' https://sdk.51.la; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://sdk.51.la https://*.51.la; worker-src 'self' blob:; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+    ...(isProduction ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {})
+}
+
+const noIndexHeaders = {
+    'X-Robots-Tag': 'noindex, nofollow'
+}
 
 export default defineNuxtConfig({
     // 演示站接入完整能力（基座 + 电商层）。
@@ -103,16 +123,16 @@ export default defineNuxtConfig({
     },
     routeRules: {
         // 默认全部按 SPA 渲染（后台、登录、注册等自动继承）
-        '/**': { ssr: false },
+        '/**': { ssr: false, headers: securityHeaders },
         // 需要 SEO 的公开页面开启 SSR
         '/': { ssr: true, prerender: true },
         '/landing': { ssr: true },
         '/docs/**': { ssr: true },
         // 仅补充 noindex headers，ssr 继承自 /** 
-        '/system/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
-        '/login': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
-        '/register': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
-        '/raw/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+        '/system/**': { headers: noIndexHeaders },
+        '/login': { headers: noIndexHeaders },
+        '/register': { headers: noIndexHeaders },
+        '/raw/**': { headers: noIndexHeaders },
         '/search-index/**': { headers: { 'X-Robots-Tag': 'noindex' } },
         '/llms.txt': { headers: { 'X-Robots-Tag': 'noindex' } },
         '/llms-full.txt': { headers: { 'X-Robots-Tag': 'noindex' } }
@@ -120,6 +140,17 @@ export default defineNuxtConfig({
     runtimeConfig: {
         public: {
             siteUrl
+        }
+    },
+    hooks: {
+        // 放在 build:before 而不是模块顶层：typecheck/prepare 也会以 production
+        // 环境加载 nuxt.config，但不应该因为没有站点域名而阻塞类型检查。
+        'build:before'() {
+            if (isProduction && isBuildCommand && !siteUrlEnv) {
+                throw new Error(
+                    '[nuxt.config] NUXT_PUBLIC_SITE_URL must be set for production builds: it is used by canonical, sitemap, robots, Open Graph and llms.txt.'
+                )
+            }
         }
     },
     modules: [

@@ -1,0 +1,163 @@
+<!-- SPA 首次加载占位页：纯 HTML + CSS，不依赖任何外部资源或脚本 -->
+<div class="app-loading" role="status" aria-live="polite" aria-label="请稍候">
+  <div class="app-loading__bg" aria-hidden="true">
+    <span class="app-loading__grid"></span>
+  </div>
+
+  <div class="app-loading__content">
+    <div class="app-loading__rings" aria-hidden="true">
+      <span class="app-loading__ring app-loading__ring--1"></span>
+      <span class="app-loading__ring app-loading__ring--2"></span>
+    </div>
+
+    <p class="app-loading__text">请稍候</p>
+
+    <div class="app-loading__progress" aria-hidden="true">
+      <span class="app-loading__progress-bar"></span>
+    </div>
+  </div>
+</div>
+<style>
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: transparent;
+  }
+
+  .app-loading {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: #475569;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app-loading__bg {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .app-loading__grid {
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(100, 116, 139, 0.28) 1px, transparent 1px);
+    background-size: 28px 28px;
+    -webkit-mask-image: radial-gradient(ellipse at center, #000 18%, transparent 72%);
+    mask-image: radial-gradient(ellipse at center, #000 18%, transparent 72%);
+  }
+
+  .app-loading__content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+    text-align: center;
+    animation: app-loading-rise 0.7s ease-out both;
+  }
+
+  .app-loading__rings {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    margin-bottom: 28px;
+  }
+
+  .app-loading__ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid transparent;
+  }
+
+  .app-loading__ring--1 {
+    inset: 8px;
+    border-color: rgba(6, 182, 212, 0.25);
+    border-top-color: #06b6d4;
+    border-right-color: #67e8f9;
+    animation: app-loading-spin 3.2s linear infinite;
+  }
+
+  .app-loading__ring--2 {
+    inset: -8px;
+    border-color: rgba(148, 163, 184, 0.2);
+    border-bottom-color: #94a3b8;
+    animation: app-loading-spin 5.4s linear infinite reverse;
+  }
+
+  .app-loading__text {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    color: #475569;
+  }
+
+  .app-loading__progress {
+    margin-top: 26px;
+    width: 220px;
+    height: 3px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(15, 23, 42, 0.08);
+  }
+
+  .app-loading__progress-bar {
+    display: block;
+    width: 45%;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #cbd5e1, #67e8f9, #06b6d4);
+    box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);
+    animation: app-loading-slide 1.5s cubic-bezier(0.65, 0.05, 0.36, 1) infinite;
+  }
+
+  @keyframes app-loading-rise {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes app-loading-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @keyframes app-loading-slide {
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(340%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .app-loading__ring,
+    .app-loading__content,
+    .app-loading__progress-bar {
+      animation: none;
+    }
+
+    .app-loading__progress-bar {
+      width: 100%;
+      opacity: 0.85;
+    }
+  }
+</style>

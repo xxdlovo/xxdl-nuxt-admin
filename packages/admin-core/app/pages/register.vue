@@ -3,6 +3,9 @@ import { systemRegisterEnum } from '#admin/shared/constants/business'
 definePageMeta({
   layout: false
 })
+useSeoMeta({
+  robots: 'noindex, nofollow'
+})
 const toast = useToast()
 const { $ts } = useI18n()
 const { $trpc } = useNuxtApp()

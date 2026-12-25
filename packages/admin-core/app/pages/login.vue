@@ -6,6 +6,9 @@ import BaseIcon from '#admin/app/components/base/BaseIcon.vue'
 definePageMeta({
   layout: false
 })
+useSeoMeta({
+  robots: 'noindex, nofollow'
+})
 const route = useRoute()
 const toast = useToast()
 const { $ts } = useI18n()
