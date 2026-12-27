@@ -5,7 +5,8 @@ import type { TRPCFormattedError } from '#admin/shared/types/common'
 import { AppError, resolveAppErrorStatus } from '#admin/server/utils/appError'
 import { compactErrorStack } from '#admin/server/utils/evlogLogger'
 import { resolveRequestId } from '#admin/server/utils/requestId'
-import { createLocaleT } from '#admin/server/utils/serverI18n'
+import { resolveAppErrorMessage } from '#admin/server/utils/appErrorMessage'
+import { createLocaleT, getServerI18nLocales } from '#admin/server/utils/serverI18n'
 
 type ErrorFormatterOpts = {
     error: TRPCError;
@@ -16,7 +17,8 @@ type ErrorFormatterOpts = {
     ctx?: any;
 };
 
-const supportedLocales = new Set(['en', 'zh'])
+const serverLocales = getServerI18nLocales()
+const supportedLocales = new Set(serverLocales.length > 0 ? serverLocales : ['en', 'zh'])
 
 /**
  * 是否在响应体里返回堆栈。
@@ -73,30 +75,16 @@ export const errorFormatter = ({ shape, error, ctx }: ErrorFormatterOpts) => {
     let httpStatus = shape.data.httpStatus
     let i18nKey: string | undefined
 
-    /**
-     * i18n key 不存在时 `$t` 会原样返回 key，直接用会让用户看到 "module.xxx.yyy"，
-     * 因此翻译结果与 key 相同时回退到分类文案。
-     */
-    const translateOr = (key: string, fallback: string, params?: Record<string, unknown>) => {
-        const translated = $t(key, params)
-        return translated === key ? fallback : translated
-    }
-
+    let isAppError = false
     if (error.cause instanceof AppError) {
-        i18nKey = error.cause.i18nKey
-
-        /**
-         * AppError 允许把参数放在 message 里（例如优惠码门槛金额：
-         * 「最低 {message} 元」）；message 与 key 相同说明没带参数，此时不传。
-         */
-        const params = error.cause.message && error.cause.message !== i18nKey
-            ? { message: error.cause.message }
-            : undefined
+        isAppError = true
 
         // type 是前端 toast 的标题、message 是描述（见 app/plugins/01.client.ts），
         // 两者都填翻译文案会导致提示内容重复，因此 type 固定用错误分类。
-        errorType = $t('system.businessError')
-        customMessage = translateOr(i18nKey, $t('system.businessError'), params)
+        const resolved = resolveAppErrorMessage(error.cause, $t)
+        i18nKey = resolved.i18nKey
+        errorType = resolved.errorType
+        customMessage = resolved.message
 
         // 业务错误按语义映射到 4xx：前端可据此按 code 分支，
         // 监控与网关也能把「请求有问题」和「服务端异常」分开统计。
@@ -133,7 +121,7 @@ export const errorFormatter = ({ shape, error, ctx }: ErrorFormatterOpts) => {
     }
 
     // 兜底：message 本身就是 i18n key 时再翻译一次（例如 Repo 层直接抛 key）
-    if (customMessage && customMessage.includes('.') && !customMessage.includes('，')) {
+    if (!isAppError && customMessage && customMessage.includes('.') && !customMessage.includes('，')) {
         const translated = $t(customMessage)
         if (translated !== customMessage) {
             customMessage = translated

@@ -1,6 +1,6 @@
 {
     "name": "xxdl-admin-core",
-    "version": "0.1.8",
+    "version": "0.1.9",
     "description": "Nuxt admin base layer: auth, RBAC, CRUD scaffolding, tRPC + Drizzle backend",
     "type": "module",
     "main": "./nuxt.config.ts",
@@ -10,6 +10,7 @@
     },
     "files": [
         "app",
+        "modules",
         "server",
         "shared",
         "public",

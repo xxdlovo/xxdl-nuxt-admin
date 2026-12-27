@@ -115,6 +115,9 @@ export default defineNuxtConfig({
         }
     },
     modules: [
+        // 构建期按 Layer 合并 app/locales 字典，供服务端翻译使用。
+        // 必须放在 nuxt-i18n-micro 等模块之前，让生成的模板在 Nitro 构建前就绪。
+        resolve(currentDir, 'modules/server-i18n'),
         '@nuxt/ui',
         'nuxt-echarts',
         'nuxt-i18n-micro',

@@ -1,73 +1,44 @@
-// 用包内别名而不是 `~~/`：`~~/` 在 Layer 里指向**宿主项目**，
-// 只有本仓库恰好把 locales 放在同名路径下才不会出错。
-import zh from '#admin/app/locales/zh.json'
-import en from '#admin/app/locales/en.json'
-import { H3Event } from 'h3'
-const translations: Record<string, Record<string, any>> = { zh, en }
+import { getCookie, type H3Event } from 'h3'
+import { serverTranslations } from '#server-i18n-translations'
+import { createMessageTranslator, type MessageTranslator, type MessageTree } from './serverI18nDictionary'
 
-/**
- * 解析嵌套的 key，如 "form.userName.required" → "请输入用户名"
- */
-function resolveNestedKey(obj: Record<string, any>, key: string): string | undefined {
-  return key.split('.').reduce<string | undefined>((current, segment) => {
-    if (current && typeof current === 'object' && segment in current) {
-      return current[segment]
-    }
-    return undefined
-  }, obj as any)
+const translations = serverTranslations as Record<string, MessageTree>
+const defaultLocale = 'en'
+
+function normalizeLocale(locale?: string | null) {
+  return locale?.toLowerCase().split(',')[0]?.trim().split('-')[0]
+}
+
+function resolveLocaleTranslation(locale?: string | null): MessageTree {
+  const normalized = normalizeLocale(locale)
+  const messages = normalized ? translations[normalized] : undefined
+
+  return messages ?? translations[defaultLocale] ?? Object.values(translations)[0] ?? {}
 }
 
 /**
- * 替换 `{name}` 占位符。
+ * 创建服务端翻译函数。
  *
- * 为什么需要：业务错误经常把参数塞进 `AppError` 的 message（例如优惠码门槛金额
- * `module.system.member.couponMinAmount` 的「最低 {message} 元」）。服务端翻译如果
- * 不做插值，用户看到的就是字面上的 `{message}`。
- * 未提供的参数保持原样，便于发现漏传。
+ * 字典由 `modules/server-i18n.ts` 在构建期按 layer 合并：
+ * 基座默认字典 < 业务层 < 宿主，普通对象递归合并、同名叶子后层覆盖。
+ * 请求语言优先从 `i18n_locale` cookie 读取，取不到时回落英文。
  */
-function interpolate(text: string, params?: Record<string, unknown>): string {
-  if (!params) {
-    return text
-  }
-
-  return text.replace(/\{(\w+)\}/g, (matched, name: string) => {
-    const value = params[name]
-
-    return value === undefined || value === null ? matched : String(value)
-  })
-}
-
-/**
- * 取文案：key 命中的值不是字符串（例如指向一个对象）时返回 key 本身，
- * 由调用方决定兜底文案 —— 避免把对象当成 message 传给前端。
- */
-function lookup(messages: Record<string, any>, key: string, params?: Record<string, unknown>): string {
-  if (!key) {
-    return key
-  }
-
-  const translation = resolveNestedKey(messages, key)
-
-  return typeof translation === 'string' ? interpolate(translation, params) : key
-}
-
-/**
- * 创建服务端翻译函数
- * 根据 H3Event 自动检测语言环境（优先从 i18n_locale cookie 读取）
- */
-export function createServerT(event: H3Event) {
+export function createServerT(event: H3Event): MessageTranslator {
   const cookie = getCookie(event, 'i18n_locale')
-  const locale = cookie || 'en'
-  const messages = translations[locale] || en
+  const messages = resolveLocaleTranslation(cookie)
 
-  return (key: string, params?: Record<string, unknown>): string => lookup(messages, key, params)
+  return createMessageTranslator(messages)
 }
 
 /**
- * 根据语言代码直接获取翻译函数（无需 event）
+ * 根据语言代码直接获取翻译函数（无需 event）。
+ * 未配置或未命中的语言回落英文；未命中的 key 原样返回。
  */
-export function createLocaleT(locale: string = 'en') {
-  const messages = translations[locale] || en
+export function createLocaleT(locale: string = 'en'): MessageTranslator {
+  return createMessageTranslator(resolveLocaleTranslation(locale))
+}
 
-  return (key: string, params?: Record<string, unknown>): string => lookup(messages, key, params)
+/** 当前服务端合并字典中包含的 locale（供错误格式化做语言白名单判断）。 */
+export function getServerI18nLocales(): string[] {
+  return Object.keys(translations)
 }

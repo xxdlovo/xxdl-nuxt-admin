@@ -42,15 +42,22 @@ export class AppError extends Error {
   readonly requestId?: string
 
   /**
+   * 翻译模板的结构化插值参数，例如 `{ count: 10, seconds: 60 }`。
+   * 与历史 `message` 参数并存：旧文案使用 `{message}` 占位符时仍传 `options.message`。
+   */
+  readonly params?: Record<string, unknown>
+
+  /**
    * @param i18nKey - 国际化 key，如 'form.userName.required'
-   * @param options  - 可选参数，如自定义 message 或 cause
+   * @param options  - 可选参数，如自定义 message、结构化 params 或 cause
    */
   constructor(
     public readonly i18nKey: string,
-    options?: { message?: string; cause?: unknown }
+    options?: { message?: string; cause?: unknown; params?: Record<string, unknown> }
   ) {
     super(options?.message ?? i18nKey, { cause: options?.cause })
     this.name = 'AppError'
+    this.params = options?.params ? { ...options.params } : undefined
 
     // 先把打包产物堆栈还原为源码位置，再据此提取抛出位置
     remapBundledStack(this)
