@@ -1,8 +1,11 @@
-import { existsSync, readdirSync, statSync } from 'node:fs'
-import { relative, resolve } from 'node:path'
-import { addTemplate, createResolver, defineNuxtModule } from '@nuxt/kit'
-
-const { resolve: resolveFromModule } = createResolver(import.meta.url)
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { addTemplate, addTypeTemplate, defineNuxtModule, updateTemplates } from '@nuxt/kit'
+import {
+    deepMergeMessages,
+    isPlainObject,
+    type MessageTree
+} from '../server/utils/serverI18nDictionary'
 
 type LocaleSource = {
     /** 层根目录，用于报错与排序 */
@@ -42,9 +45,34 @@ function readLocaleSources(layers: Array<{ rootDir: string }>, translationDir: s
     return byLocale
 }
 
-function toImportSpecifier(fromDir: string, file: string) {
-    const rel = relative(fromDir, file).replace(/\\/g, '/')
-    return rel.startsWith('.') ? rel : `./${rel}`
+function loadMergedTranslations(sourcesByLocale: Map<string, LocaleSource[]>) {
+    const translations: Record<string, MessageTree> = {}
+
+    for (const [locale, sources] of [...sourcesByLocale.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+        let merged: MessageTree = {}
+
+        for (const source of sources) {
+            let parsed: unknown
+
+            try {
+                parsed = JSON.parse(readFileSync(source.file, 'utf8'))
+            }
+            catch (error) {
+                const reason = error instanceof Error ? error.message : String(error)
+                throw new Error(`[xxdl-server-i18n] 无法解析翻译文件 ${source.file}: ${reason}`)
+            }
+
+            if (!isPlainObject(parsed)) {
+                throw new Error(`[xxdl-server-i18n] 翻译文件根节点必须是 JSON 对象: ${source.file}`)
+            }
+
+            merged = deepMergeMessages(merged, parsed)
+        }
+
+        translations[locale] = merged
+    }
+
+    return translations
 }
 
 /**
@@ -57,7 +85,9 @@ function toImportSpecifier(fromDir: string, file: string) {
  * 这里在构建期按 `nuxt-i18n-micro` 相同的层顺序生成合并后的字典：
  *   - `nuxt.options._layers` 反转后得到「基座 → 业务层 → 宿主」；
  *   - 后层覆盖前层的同名叶子 key，普通对象递归合并，保留基座未被覆盖的 key；
- *   - 生成带 JSON 静态 import 的模板，dev HMR 与生产构建都走同一套打包链路。
+ *   - 生成的 `.mjs` 是自包含 JS（把合并后的字典直接内嵌为对象字面量），
+ *     不含 JSON import / TS import：外部项目 dev 启动时 Node 原生 ESM 直接加载
+ *     该文件也能工作，不会触发 `needs an import attribute of "type: json"`。
  */
 export default defineNuxtModule({
     meta: {
@@ -69,50 +99,33 @@ export default defineNuxtModule({
             ? i18nConfig.translationDir
             : 'app/locales'
 
-        const buildDir = nuxt.options.buildDir
-        // 始终从本模块所在包解析工具文件，不依赖哪个 layer 排在最低位
-        const dictionaryHelper = `${resolveFromModule('../server/utils/serverI18nDictionary')}.ts`
-        const helperSpecifier = toImportSpecifier(buildDir, dictionaryHelper)
-
         nuxt.hook('modules:done', () => {
+            addTypeTemplate({
+                filename: 'server-i18n-translations.d.ts',
+                getContents: () => [
+                    "declare module '#server-i18n-translations' {",
+                    '    export const serverTranslations: Record<string, Record<string, unknown>>',
+                    '}',
+                    ''
+                ].join('\n')
+            })
+
             const template = addTemplate({
-                // 生成纯 JS（.mjs）：Nitro 构建不会对 buildDir 下的 .ts 模板做类型擦除；
-                // 且部分构建插件（rollup-plugin-inject）只接受合法 JS。
                 filename: 'server-i18n-translations.mjs',
                 write: true,
                 getContents() {
-                    const lines: string[] = []
-                    const importEntries: Array<{ variable: string, locale: string, specifier: string }> = []
-                    let index = 0
-
                     // 与 nuxt-i18n-micro 的 rootDirs 顺序一致：基座在底、宿主在最高（最后覆盖）
-                    const currentLayers = [...nuxt.options._layers]
+                    const layers = [...nuxt.options._layers]
                         .map(layer => ({ rootDir: layer.config.rootDir }))
                         .reverse()
-                    const currentSources = readLocaleSources(currentLayers, translationDir)
+                    const sources = readLocaleSources(layers, translationDir)
+                    const translations = loadMergedTranslations(sources)
 
-                    for (const [locale, sources] of [...currentSources.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-                        for (const source of sources) {
-                            const variable = `source${index++}`
-                            const specifier = toImportSpecifier(buildDir, source.file)
-                            lines.push(`import ${variable} from ${JSON.stringify(specifier)}`)
-                            importEntries.push({ variable, locale, specifier })
-                        }
-                    }
-
-                    lines.push(`import { deepMergeMessages } from ${JSON.stringify(helperSpecifier)}`)
-
-                    const locales = [...new Set(importEntries.map(entry => entry.locale))].sort()
-                    lines.push('const merged = {}')
-                    for (const locale of locales) {
-                        const vars = importEntries.filter(entry => entry.locale === locale).map(entry => entry.variable)
-                        lines.push(
-                            `merged[${JSON.stringify(locale)}] = [${vars.join(', ')}].reduce((acc, source) => deepMergeMessages(acc, source), {})`
-                        )
-                    }
-
-                    lines.push('export const serverTranslations = merged')
-                    return lines.join('\n') + '\n'
+                    return [
+                        '// 由 xxdl-server-i18n 在构建期生成，请勿手动修改。',
+                        `export const serverTranslations = ${JSON.stringify(translations)}`,
+                        ''
+                    ].join('\n')
                 }
             })
 
@@ -121,5 +134,22 @@ export default defineNuxtModule({
             nuxt.options.nitro.alias ||= {}
             nuxt.options.nitro.alias['#server-i18n-translations'] = template.dst
         })
+
+        if (nuxt.options.dev) {
+            nuxt.hook('builder:watch', async (event, path) => {
+                if (event !== 'add' && event !== 'change' && event !== 'unlink') {
+                    return
+                }
+
+                const normalized = String(path).replace(/\\/g, '/')
+                if (!normalized.endsWith('.json') || !/(^|\/)locales\//.test(normalized)) {
+                    return
+                }
+
+                await updateTemplates({
+                    filter: item => item.filename === 'server-i18n-translations.mjs'
+                })
+            })
+        }
     }
 })
