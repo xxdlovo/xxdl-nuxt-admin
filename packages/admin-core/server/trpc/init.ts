@@ -122,8 +122,8 @@ export const crudPermissionProcedures = (
   return {
     list: proc({ permission: permissions.list }),
     add: proc({ permission: permissions.add }),
-    edit: proc({ permission: permissions.edit, readonly: true }),
-    del: proc({ permission: permissions.del, readonly: true })
+    edit: proc({ permission: permissions.edit }),
+    del: proc({ permission: permissions.del })
   }
 }
 
